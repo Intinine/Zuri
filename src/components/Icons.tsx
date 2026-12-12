@@ -31,7 +31,9 @@ export type IconName =
   | "stop"
   | "fan"
   | "moon"
-  | "timer";
+  | "timer"
+  | "tv"
+  | "speakers";
 
 interface IconProps {
   name: IconName | string;
@@ -297,6 +299,23 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
           <circle cx="12" cy="13" r="8" />
           <path d="M12 9v4l2.5 1.5" />
           <path d="M10 2h4" />
+        </svg>
+      );
+    case "tv":
+      return (
+        <svg {...common}>
+          <rect width="20" height="14" x="2" y="3" rx="2" />
+          <path d="M8 21h8" />
+          <path d="M12 17v4" />
+        </svg>
+      );
+    case "speakers":
+      return (
+        <svg {...common}>
+          <rect width="10" height="16" x="2" y="5" rx="2" />
+          <circle cx="7" cy="14" r="2.5" />
+          <path d="M14 7.5V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+          <path d="M18 7h.01" />
         </svg>
       );
     case "stop":

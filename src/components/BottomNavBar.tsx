@@ -11,12 +11,9 @@ interface BottomNavBarProps {
 }
 
 const TABS: { id: NavTab; label: string; icon: IconName; shortcut: string }[] = [
-  { id: "lights", label: "Lights", icon: "Bulb", shortcut: "1" },
-  { id: "fans", label: "Fans", icon: "fan", shortcut: "2" },
-  { id: "automations", label: "Automations", icon: "sparkles", shortcut: "3" },
-  { id: "cast", label: "Cast", icon: "cast", shortcut: "4" },
-  { id: "discover", label: "Add Device", icon: "plus", shortcut: "5" },
-  { id: "settings", label: "Settings", icon: "sliders", shortcut: "6" },
+  { id: "devices", label: "Devices", icon: "Bulb", shortcut: "1" },
+  { id: "automations", label: "Automations", icon: "sparkles", shortcut: "2" },
+  { id: "settings", label: "Settings", icon: "sliders", shortcut: "3" },
 ];
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({

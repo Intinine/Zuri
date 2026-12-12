@@ -1,6 +1,7 @@
 //! Pure domain models, color math, smart-lighting protocol drivers,
 //! persistent storage, and async command/event engine for Zuri.
 
+pub mod automation;
 pub mod color;
 pub mod engine;
 pub mod icons;
@@ -11,6 +12,7 @@ pub mod service;
 pub mod settings;
 pub mod storage;
 
+pub use automation::{Automation, AutomationAction, LightScope};
 pub use color::{ColorSwatch, KELVIN_PRESETS, PRESET_SWATCHES, Rgb};
 pub use engine::{Command, DeviceTarget, Event, LightEngine, Waker};
 pub use icons::{LightIconKind, LightIconMeta};

@@ -253,7 +253,7 @@ impl Server {
             .iter()
             .map(|d| {
                 json!({
-                    "id": d.id, "name": d.name, "model": d.model, "ip": d.ip.to_string(),
+                    "id": d.id, "name": d.name, "model": d.model, "kind": d.kind, "ip": d.ip.to_string(),
                     "castingLaptopAudio": status.active.as_deref() == Some(d.id.as_str()),
                 })
             })

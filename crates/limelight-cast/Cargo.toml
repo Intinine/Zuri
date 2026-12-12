@@ -7,6 +7,7 @@ description = "Casts the laptop's system audio to Google Cast speakers (Google H
 
 [dependencies]
 tokio.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 mdns-sd.workspace = true
 tracing.workspace = true

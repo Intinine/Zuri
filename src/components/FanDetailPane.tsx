@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
-import type { FanCommand, FanDto, FanLightMode, FansDto, SettingsDto } from "../types";
+import type { FanCommand, FanDto, FanLightMode, SettingsDto } from "../types";
 import { Icon } from "./Icons";
+import { fanSpinSeconds, fanStatus } from "../lib/devices";
 import { Switch } from "./Switch";
 
-interface FansPaneProps {
-  fans: FansDto;
+interface FanDetailPaneProps {
+  fan: FanDto;
   settings: SettingsDto;
   onCommand: (id: string, command: FanCommand) => Promise<void>;
 }
@@ -25,68 +26,40 @@ const LIGHT_MODES: { id: FanLightMode; label: string }[] = [
   { id: "daylight", label: "Daylight" },
 ];
 
-export const FansPane: React.FC<FansPaneProps> = ({ fans, settings, onCommand }) => {
+/** Controls for one Atomberg fan, shown when it is selected in the device list. */
+export const FanDetailPane: React.FC<FanDetailPaneProps> = ({ fan, settings, onCommand }) => {
   const isLight = isLightTheme(settings.themeMode);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => setError(null), [fan.id]);
 
   const primaryText = isLight ? "text-[#141418]" : "text-white";
   const mutedText = isLight ? "text-[#141418]/72" : "text-white/72";
-  const cardSurface = isLight
-    ? "bg-white/[0.72] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.07] border-white/[0.10]";
 
-  const send = (id: string, command: FanCommand) => {
+  const send = (command: FanCommand) => {
     setError(null);
-    onCommand(id, command).catch((e: unknown) => setError(String(e)));
+    onCommand(fan.id, command).catch((e: unknown) => setError(String(e)));
   };
-
-  const message = error ?? fans.error;
 
   return (
     <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
       <div className="mb-4">
-        <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight ${primaryText}`}>
-          Fans
+        <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight truncate ${primaryText}`}>
+          {fan.name}
         </h2>
-        <p className={`text-[12.5px] mt-1 ${mutedText}`}>
-          Atomberg fans on this Wi‑Fi show up here on their own, controlled directly over the
-          network.
+        <p className={`text-[12.5px] mt-1 tabular-nums ${mutedText}`}>
+          Atomberg fan{fan.series ? ` · ${fan.series}` : ""} · {fan.ip}
         </p>
       </div>
 
-      {fans.fans.length === 0 ? (
-        <div className={`rounded-[20px] border ${cardSurface}`}>
-          <div className="px-[var(--space-card-x)] py-8 flex flex-col items-center text-center gap-2">
-            <Icon name="fan" className={`w-7 h-7 ${mutedText}`} />
-            <p className={`text-[14px] font-semibold ${primaryText}`}>Listening for fans…</p>
-            <p className={`text-[12px] max-w-[38ch] ${mutedText}`}>
-              Switch the fan on at the wall and make sure it’s set up in the Atomberg app on
-              the same Wi‑Fi as this laptop. It appears here within a few seconds.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <ul aria-label="Fans" className="flex flex-col gap-[var(--space-stack)]">
-          {fans.fans.map((fan, i) => (
-            <FanCard
-              key={fan.id}
-              fan={fan}
-              index={i}
-              settings={settings}
-              isLight={isLight}
-              onCommand={(cmd) => send(fan.id, cmd)}
-            />
-          ))}
-        </ul>
-      )}
+      <FanCard fan={fan} settings={settings} isLight={isLight} onCommand={send} />
 
       <p
         role="status"
         aria-live="polite"
-        style={message ? { color: isLight ? "#b42318" : "#ff8a80" } : undefined}
+        style={error ? { color: isLight ? "#b42318" : "#ff8a80" } : undefined}
         className="text-[12.5px] font-medium mt-3 px-1 min-h-[18px]"
       >
-        {message ?? ""}
+        {error ?? ""}
       </p>
 
       <p className={`text-[11.5px] mt-auto pt-4 px-1 leading-snug ${mutedText}`}>
@@ -99,13 +72,12 @@ export const FansPane: React.FC<FansPaneProps> = ({ fans, settings, onCommand })
 
 interface FanCardProps {
   fan: FanDto;
-  index: number;
   settings: SettingsDto;
   isLight: boolean;
   onCommand: (command: FanCommand) => void;
 }
 
-const FanCard: React.FC<FanCardProps> = ({ fan, index, settings, isLight, onCommand }) => {
+const FanCard: React.FC<FanCardProps> = ({ fan, settings, isLight, onCommand }) => {
   const accentCss = rgbToCss(settings.accentColor, 1);
   const accentInk = contrastInk(settings.accentColor);
   const state = fan.state;
@@ -130,19 +102,7 @@ const FanCard: React.FC<FanCardProps> = ({ fan, index, settings, isLight, onComm
 
   const activeTimer = TIMERS.find((t) => t.hours === (state?.timerHours ?? 0))?.value ?? 0;
 
-  const status = !fan.online
-    ? "Offline"
-    : !state
-      ? "Waiting for status"
-      : !on
-        ? "Off"
-        : [
-            `Speed ${state.speed}`,
-            state.sleep ? "Sleep" : null,
-            state.timerHours ? `${state.timerHours} h timer` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ");
+  const status = fanStatus(fan);
 
   const chip = (active: boolean) =>
     `press h-[30px] px-3 rounded-[10px] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-[background-color,color] duration-[var(--dur-base)] ${
@@ -152,10 +112,7 @@ const FanCard: React.FC<FanCardProps> = ({ fan, index, settings, isLight, onComm
     active ? { backgroundColor: accentCss, color: accentInk } : undefined;
 
   return (
-    <li
-      style={{ "--i": index } as React.CSSProperties}
-      className={`animate-rise rounded-[20px] border ${cardSurface}`}
-    >
+    <div className={`animate-rise rounded-[20px] border ${cardSurface}`}>
       <div className="flex items-center gap-3.5 px-[var(--space-card-x)] py-3.5">
         <span
           style={
@@ -172,8 +129,7 @@ const FanCard: React.FC<FanCardProps> = ({ fan, index, settings, isLight, onComm
           }`}
         >
           <span
-            // Faster spin at higher speeds: 1.6 s per turn at speed 1, 0.45 s at speed 6.
-            style={{ "--spin-dur": `${1.6 - ((state?.speed || 1) - 1) * 0.23}s` } as React.CSSProperties}
+            style={{ "--spin-dur": `${fanSpinSeconds(state?.speed ?? 1)}s` } as React.CSSProperties}
             className={`flex ${on ? "fan-spin" : ""}`}
           >
             <Icon name="fan" className="w-[20px] h-[20px]" />
@@ -307,6 +263,6 @@ const FanCard: React.FC<FanCardProps> = ({ fan, index, settings, isLight, onComm
           </label>
         )}
       </div>
-    </li>
+    </div>
   );
 };

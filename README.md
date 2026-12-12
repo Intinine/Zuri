@@ -9,7 +9,7 @@
 | Component | Purpose |
 |---|---|
 | [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend preserving the translucent Acrylic UI: room-grouped device tiles with short-click toggle & long-press inspect, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
-| [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray, minimize-to-tray behavior, periodic refresh loop, and live Acrylic backdrop updates. |
+| [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray (closing frees the webview, so Zuri idles at a few tens of MB), start at sign-in, the automation scheduler, the refresh loop (paused while in the tray), and live Acrylic backdrop updates. |
 | [`crates/limelight-core`](crates/limelight-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
 | [`crates/limelight-platform`](crates/limelight-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |
 | [`crates/limelight-cast`](crates/limelight-cast/Cargo.toml) | Casts the laptop's system audio (WASAPI loopback, never the microphone) to Google Cast speakers: mDNS discovery, Cast v2 over TLS, and a per-session stream server only the chosen speaker can reach. |
@@ -28,8 +28,8 @@
 
 ## Other devices
 
-- **Google Home, Nest Audio and other Cast speakers** — cast everything the laptop plays, from the Cast tab or the tray icon.
-- **Atomberg fans** — power, speed 1–6, sleep, timer, and the light (brightness and colour mode on models that have them), from the Fans tab. Fans announce themselves on UDP `5625`; commands go to the fan on UDP `5600`. No Atomberg account or key is needed, but the fan must already be set up on your Wi‑Fi with the Atomberg app.
+- **Google Home, Nest Audio, Cast groups and Cast-enabled TVs** — cast everything the laptop plays, from the device list or the tray icon. TVs (anything with a screen) are told apart from speakers by the Cast capability flags, not by name.
+- **Atomberg fans** — power, speed 1–6, sleep, timer, and the light (brightness and colour mode on models that have them), from the device list. Fans announce themselves on UDP `5625`; commands go to the fan on UDP `5600`. No Atomberg account or key is needed, but the fan must already be set up on your Wi‑Fi with the Atomberg app.
 
 ---
 
@@ -65,6 +65,14 @@ Things to know:
 - Changes an agent makes to lights and fans show up in the window at its next refresh.
 
 ---
+
+## The app
+
+Three tabs: **Devices**, **Automations** and **Settings**.
+
+- **Devices** lists everything in one place: lights grouped by room, then fans, then speakers and TVs. Tap a tile's round button to switch it (or start/stop casting); tap the rest of the tile to open its controls on the right. **Add device** scans for lights and Cast devices or adds a light by IP. Fans appear on their own.
+- **Automations** run at a time of day on chosen weekdays: lights (all, a room, or one light) on/off with optional brightness and white temperature, fans on/off with optional speed, cast to a speaker or TV, or stop casting. They run while Zuri is open or in the tray; ones missed while the laptop slept are skipped rather than run late. **Run now** tries one immediately.
+- **Settings → Background**: *Keep running in the tray* (on by default for new installs) and *Start when you sign in*, which launches Zuri hidden in the tray (`--hidden`).
 
 ## Build, Test & Demo Mode
 

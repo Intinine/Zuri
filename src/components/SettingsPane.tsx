@@ -376,9 +376,48 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
           )}
         </div>
 
-        {/* Demo Mode Card */}
+        {/* Background Card */}
         <div
           style={{ "--i": 2 } as React.CSSProperties}
+          className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-4 ${cardSurface}`}
+        >
+          <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Background</h3>
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className={`text-[13px] font-medium ${primaryText}`}>Keep running in the tray</div>
+              <p className={`text-[11.5px] mt-1 leading-snug ${mutedText}`}>
+                Closing the window leaves Zuri in the tray, so automations and the tray’s cast
+                and light controls keep working. The window is freed while closed to save memory.
+              </p>
+            </div>
+            <Switch
+              checked={settings.minimizeToTray}
+              label="Keep running in the tray"
+              accentCss={accentCss}
+              isLight={isLight}
+              onChange={(next) => onUpdateSettings({ minimizeToTray: next })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className={`text-[13px] font-medium ${primaryText}`}>Start when you sign in</div>
+              <p className={`text-[11.5px] mt-1 leading-snug ${mutedText}`}>
+                Zuri starts quietly in the tray, without opening its window.
+              </p>
+            </div>
+            <Switch
+              checked={settings.startWithOs}
+              label="Start when you sign in"
+              accentCss={accentCss}
+              isLight={isLight}
+              onChange={(next) => onUpdateSettings({ startWithOs: next })}
+            />
+          </div>
+        </div>
+
+        {/* Demo Mode Card */}
+        <div
+          style={{ "--i": 3 } as React.CSSProperties}
           className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex items-center justify-between gap-4 ${cardSurface}`}
         >
           <div className="min-w-0">

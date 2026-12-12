@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppSnapshot, FanCommand, SettingsPatch } from "../types";
+import type { AppSnapshot, Automation, FanCommand, SettingsPatch } from "../types";
 
 export const api = {
   getSnapshot: () => invoke<AppSnapshot>("get_snapshot"),
@@ -54,6 +54,10 @@ export const api = {
   castStop: () => invoke<AppSnapshot>("cast_stop"),
   fanCommand: (id: string, command: FanCommand) =>
     invoke<AppSnapshot>("fan_command", { id, command }),
+  saveAutomation: (automation: Automation) =>
+    invoke<AppSnapshot>("save_automation", { automation }),
+  deleteAutomation: (id: string) => invoke<AppSnapshot>("delete_automation", { id }),
+  runAutomation: (id: string) => invoke<void>("run_automation", { id }),
   onStateChange: (cb: (snapshot: AppSnapshot) => void): Promise<UnlistenFn> =>
     listen<AppSnapshot>("limelight://state", (event) => cb(event.payload)),
 };

@@ -1,6 +1,6 @@
-use limelight_cast::CastDevice;
+use limelight_cast::{CastDevice, CastKind};
 use limelight_core::{
-    ALL_SCENES, AppSettings, LightIconKind, LightMode, Rgb, SmartLight, ThemeMode,
+    ALL_SCENES, AppSettings, Automation, LightIconKind, LightMode, Rgb, SmartLight, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
 
@@ -96,6 +96,10 @@ pub struct SettingsDto {
     pub rooms: Vec<String>,
     pub custom_presets: Vec<RgbDto>,
     pub demo_mode: bool,
+    pub minimize_to_tray: bool,
+    /// Zuri starts hidden in the tray when you sign in. Read from the OS, not settings.
+    pub start_with_os: bool,
+    pub automations: Vec<Automation>,
 }
 
 impl From<&AppSettings> for SettingsDto {
@@ -109,6 +113,9 @@ impl From<&AppSettings> for SettingsDto {
             rooms: s.rooms.clone(),
             custom_presets: s.custom_presets.iter().copied().map(RgbDto::from).collect(),
             demo_mode: s.demo_mode,
+            minimize_to_tray: s.minimize_to_tray,
+            start_with_os: false,
+            automations: s.automations.clone(),
         }
     }
 }
@@ -122,6 +129,8 @@ pub struct SettingsPatch {
     pub accent_color: Option<RgbDto>,
     pub accent_tint_enabled: Option<bool>,
     pub demo_mode: Option<bool>,
+    pub minimize_to_tray: Option<bool>,
+    pub start_with_os: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -174,6 +183,7 @@ pub struct CastDeviceDto {
     pub id: String,
     pub name: String,
     pub model: String,
+    pub kind: CastKind,
     pub ip: String,
 }
 
@@ -183,6 +193,7 @@ impl From<&CastDevice> for CastDeviceDto {
             id: d.id.clone(),
             name: d.name.clone(),
             model: d.model.clone(),
+            kind: d.kind,
             ip: d.ip.to_string(),
         }
     }

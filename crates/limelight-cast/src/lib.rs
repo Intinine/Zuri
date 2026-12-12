@@ -6,7 +6,7 @@ mod protocol;
 mod session;
 mod stream;
 
-pub use discovery::CastDevice;
+pub use discovery::{CastDevice, CastKind};
 
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};

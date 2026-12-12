@@ -1,3 +1,4 @@
+use crate::automation::Automation;
 use crate::color::Rgb;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -97,6 +98,9 @@ pub struct AppSettings {
     /// Show sample lights instead of real devices. Off by default.
     #[serde(alias = "demo_mode")]
     pub demo_mode: bool,
+    /// Time-of-day routines, run while the app is open or in the tray.
+    #[serde(alias = "automations")]
+    pub automations: Vec<Automation>,
 }
 
 impl Default for AppSettings {
@@ -112,7 +116,7 @@ impl Default for AppSettings {
             theme_mode: ThemeMode::Dark,
             ambient_tint_enabled: true,
             notifications_enabled: true,
-            minimize_to_tray: false,
+            minimize_to_tray: true,
             acrylic_blur: 24.0,
             window_transparency: 0.35,
             transparency_enabled: true,
@@ -122,6 +126,7 @@ impl Default for AppSettings {
             rooms: default_rooms(),
             custom_presets: Vec::new(),
             demo_mode: false,
+            automations: Vec::new(),
         }
     }
 }

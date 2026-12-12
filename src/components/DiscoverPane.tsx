@@ -45,17 +45,18 @@ export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
   return (
     <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
       <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight ${primaryText}`}>
-        Discover Lights
+        Add a device
       </h2>
       <p className={`text-[12.5px] mt-1 mb-5 ${mutedText}`}>
-        Scan LAN for WiZ, Yeelight, LIFX, WLED &amp; Philips Hue
+        Lights are found by scanning. Atomberg fans and Google Cast speakers and TVs on this
+        Wi‑Fi show up in the list on their own.
       </p>
 
       <div className="flex flex-col gap-[var(--space-stack)]">
         <div className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] ${cardSurface}`}>
           <h3 className={`text-[16px] font-semibold ${primaryText}`}>Network Discovery</h3>
           <p className={`text-[12.5px] mt-1.5 mb-4 ${mutedText}`}>
-            Broadcast local discovery probes across all supported lighting protocols.
+            Looks for WiZ, Yeelight, LIFX, WLED and Philips Hue lights, and Cast speakers and TVs.
           </p>
           <div className="flex items-center gap-2.5">
             <button

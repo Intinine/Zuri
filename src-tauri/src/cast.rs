@@ -7,7 +7,7 @@ use limelight_cast::{CastCommand, CastController, CastDevice, CastEvent};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::menu::{CheckMenuItem, IsMenuItem, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 
 pub const MENU_PREFIX: &str = "cast:";
 pub const MENU_STOP: &str = "cast_stop";
@@ -66,6 +66,14 @@ impl CastState {
     pub fn toggle(&mut self, id: &str) -> Result<(), String> {
         if self.active.as_deref() == Some(id) || self.connecting.as_deref() == Some(id) {
             self.stop();
+            return Ok(());
+        }
+        self.start(id)
+    }
+
+    /// Starts casting to `id` unless it is already playing or connecting there.
+    pub fn start(&mut self, id: &str) -> Result<(), String> {
+        if self.active.as_deref() == Some(id) || self.connecting.as_deref() == Some(id) {
             return Ok(());
         }
         let device = self
@@ -269,14 +277,19 @@ pub fn spawn_bridge(
         .expect("failed to spawn limelight-cast-bridge");
 }
 
-/// Keeps the speaker list fresh (speakers come and go, DHCP leases change).
-pub fn spawn_rediscovery(state: Arc<Mutex<AppState>>) {
+/// Keeps the speaker list fresh (speakers come and go, DHCP leases change) while the
+/// window is open. In the tray it searches once at startup and then only when asked
+/// (tray "Search for speakers", an automation, or opening the window).
+pub fn spawn_rediscovery(app: AppHandle, state: Arc<Mutex<AppState>>) {
     std::thread::Builder::new()
         .name("limelight-cast-rediscover".into())
         .spawn(move || {
+            state.lock().expect("app state lock poisoned").cast.search();
             loop {
-                state.lock().expect("app state lock poisoned").cast.search();
                 std::thread::sleep(REDISCOVER_EVERY);
+                if app.get_webview_window(crate::MAIN_WINDOW).is_some() {
+                    state.lock().expect("app state lock poisoned").cast.search();
+                }
             }
         })
         .expect("failed to spawn limelight-cast-rediscover");
