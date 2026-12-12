@@ -31,6 +31,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      # tauri::generate_context! needs the built frontend in dist/.
+      - name: Build frontend
+        run: npm run build
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
