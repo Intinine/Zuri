@@ -719,22 +719,29 @@ fn show_main_window(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
         let _ = win.set_focus();
         return;
     }
-    let Some(config) = app.config().app.windows.first() else {
-        return;
-    };
-    let window = match tauri::WebviewWindowBuilder::from_config(app, config).and_then(|b| b.build())
-    {
-        Ok(window) => window,
-        Err(e) => {
-            tracing::warn!("couldn't open the window: {e}");
-            return;
+    // Building a window from inside a tray or menu event handler can deadlock on
+    // Windows, so build it on its own thread; Tauri hands the work to the event loop.
+    let app = app.clone();
+    let state = state.clone();
+    std::thread::spawn(move || {
+        if app.get_webview_window(MAIN_WINDOW).is_some() {
+            return; // Another click got there first.
         }
-    };
-    let settings = state.lock().expect("app state lock poisoned").settings.clone();
-    apply_backdrop(&NativeWindowEffects, &settings, &window);
-    let _ = window.set_focus();
-    // Polling paused while the window was closed; catch up now.
-    {
+        let Some(config) = app.config().app.windows.first() else {
+            return;
+        };
+        let window =
+            match tauri::WebviewWindowBuilder::from_config(&app, config).and_then(|b| b.build()) {
+                Ok(window) => window,
+                Err(e) => {
+                    tracing::warn!("couldn't open the window: {e}");
+                    return;
+                }
+            };
+        let settings = state.lock().expect("app state lock poisoned").settings.clone();
+        apply_backdrop(&NativeWindowEffects, &settings, &window);
+        let _ = window.set_focus();
+        // Polling paused while the window was closed; catch up now.
         let mut guard = state.lock().expect("app state lock poisoned");
         if !guard.demo_mode && !guard.lights.is_empty() && !guard.is_refreshing {
             guard.is_refreshing = true;
@@ -742,7 +749,7 @@ fn show_main_window(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
             guard.engine.send(Command::RefreshAll(targets));
         }
         guard.cast.search();
-    }
+    });
 }
 
 fn tray_menu(app: &AppHandle, cast_view: &cast::CastMenuView) -> tauri::Result<Menu<Wry>> {
@@ -1120,8 +1127,14 @@ pub fn run() {
     let state_for_setup = shared.clone();
 
     let state_for_exit = shared.clone();
+    let state_for_second = shared.clone();
 
     tauri::Builder::default()
+        // One Zuri at a time: a second launch (Start menu while it sits in the tray)
+        // opens the running one's window instead of a second tray icon and scheduler.
+        .plugin(tauri_plugin_single_instance::init(move |app, _args, _cwd| {
+            show_main_window(app, &state_for_second);
+        }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN_ARG]),
