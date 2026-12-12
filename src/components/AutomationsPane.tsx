@@ -10,7 +10,7 @@ interface AutomationsPaneProps {
 export const AutomationsPane: React.FC<AutomationsPaneProps> = ({ settings }) => {
   const isLight = isLightTheme(settings.themeMode);
   const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/65" : "text-white/65";
+  const mutedText = isLight ? "text-[#141418]/80" : "text-white/82";
   const cardSurface = isLight
     ? "bg-white/[0.72] border-black/[0.09] shadow-xs"
     : "bg-white/[0.07] border-white/[0.10]";

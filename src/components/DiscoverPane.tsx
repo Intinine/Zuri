@@ -5,6 +5,7 @@ import { Icon } from "./Icons";
 
 interface DiscoverPaneProps {
   isScanning: boolean;
+  isRefreshing: boolean;
   statusMessage: string | null;
   settings: SettingsDto;
   onScanNetwork: () => void;
@@ -14,6 +15,7 @@ interface DiscoverPaneProps {
 
 export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
   isScanning,
+  isRefreshing,
   statusMessage,
   settings,
   onScanNetwork,
@@ -24,7 +26,7 @@ export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
   const isLight = isLightTheme(settings.themeMode);
 
   const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/65" : "text-white/65";
+  const mutedText = isLight ? "text-[#141418]/80" : "text-white/82";
   const cardSurface = isLight
     ? "bg-white/[0.72] border-black/[0.09] shadow-xs"
     : "bg-white/[0.07] border-white/[0.10]";
@@ -41,7 +43,7 @@ export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col p-1">
+    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
       <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight ${primaryText}`}>
         Discover Lights
       </h2>
@@ -70,15 +72,21 @@ export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
             </button>
             <button
               type="button"
+              disabled={isRefreshing}
               onClick={onRefreshAll}
-              className={`h-[32px] px-3.5 rounded-xl text-[12.5px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-[32px] px-3.5 rounded-xl text-[12.5px] font-semibold flex items-center gap-1.5 transition-colors ${
+                isRefreshing ? "opacity-70 cursor-default" : "cursor-pointer"
+              } ${
                 isLight
                   ? "bg-black/[0.08] hover:bg-black/[0.14] text-[#141418]"
                   : "bg-white/[0.12] hover:bg-white/[0.20] text-white"
               }`}
             >
-              <Icon name="refresh" className="w-[14px] h-[14px]" />
-              <span>Refresh All</span>
+              <Icon
+                name="refresh"
+                className={`w-[14px] h-[14px] ${isRefreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
+              />
+              <span>{isRefreshing ? "Refreshing..." : "Refresh All"}</span>
             </button>
           </div>
         </div>

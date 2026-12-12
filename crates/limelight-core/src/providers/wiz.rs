@@ -76,13 +76,21 @@ impl LightProvider for WizProvider {
 
     fn query_device<'a>(&'a self, ip: &'a str) -> BoxFuture<'a, Option<SmartLight>> {
         Box::pin(async move {
-            let reply = udp_request_reply(
-                ip,
-                WIZ_PORT,
-                br#"{"method":"getPilot","params":{}}"#,
-                Duration::from_millis(1200),
-            )
-            .await?;
+            let mut reply = None;
+            for _ in 0..2 {
+                if let Some(pkt) = udp_request_reply(
+                    ip,
+                    WIZ_PORT,
+                    br#"{"method":"getPilot","params":{}}"#,
+                    Duration::from_millis(700),
+                )
+                .await
+                {
+                    reply = Some(pkt);
+                    break;
+                }
+            }
+            let reply = reply?;
             let text = std::str::from_utf8(&reply).ok()?;
             let mut light = parse_pilot_json(text, ip)?;
             populate_system_config(&mut light).await;
@@ -172,7 +180,7 @@ async fn populate_system_config(light: &mut SmartLight) {
         &light.ip_address,
         WIZ_PORT,
         br#"{"method":"getSystemConfig","params":{}}"#,
-        Duration::from_millis(1200),
+        Duration::from_millis(600),
     )
     .await
     else {

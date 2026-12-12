@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { contrastInk, rgbToCss } from "../lib/color";
 import type { NavTab, Rgb } from "../types";
 import { Icon, type IconName } from "./Icons";
@@ -10,11 +10,11 @@ interface BottomNavBarProps {
   onChange: (tab: NavTab) => void;
 }
 
-const TABS: { id: NavTab; label: string; icon: IconName }[] = [
-  { id: "lights", label: "Lights", icon: "Bulb" },
-  { id: "automations", label: "Automations", icon: "sparkles" },
-  { id: "discover", label: "Add Device", icon: "plus" },
-  { id: "settings", label: "Settings", icon: "sliders" },
+const TABS: { id: NavTab; label: string; icon: IconName; shortcut: string }[] = [
+  { id: "lights", label: "Lights", icon: "Bulb", shortcut: "1" },
+  { id: "automations", label: "Automations", icon: "sparkles", shortcut: "2" },
+  { id: "discover", label: "Add Device", icon: "plus", shortcut: "3" },
+  { id: "settings", label: "Settings", icon: "sliders", shortcut: "4" },
 ];
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({
@@ -23,55 +23,78 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   accentColor,
   onChange,
 }) => {
-  const activeIdx = Math.max(
-    0,
-    TABS.findIndex((t) => t.id === activeTab)
-  );
-
   const pillBg = rgbToCss(accentColor, 1);
   const pillInk = contrastInk(accentColor);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      const matched = TABS.find((t) => t.shortcut === e.key);
+      if (matched) {
+        e.preventDefault();
+        onChange(matched.id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onChange]);
+
   return (
-    <div className="pt-2 pb-0.5 flex justify-center shrink-0">
+    <div
+      style={{ bottom: "var(--dock-bottom-margin)" }}
+      className="pointer-events-none absolute inset-x-0 z-30 flex justify-center px-2"
+    >
       <nav
         aria-label="Primary navigation"
-        className={`relative p-1.5 rounded-2xl border backdrop-blur-xl shadow-lg transition-colors ${
+        className={`pointer-events-auto relative max-w-full p-1.5 rounded-2xl border backdrop-blur-xl shadow-lg transition-colors ${
           isLight
-            ? "bg-white/82 border-black/[0.11] shadow-black/[0.08]"
-            : "bg-[#181920]/78 border-white/[0.14] shadow-black/40"
+            ? "bg-white/86 border-black/[0.12] shadow-black/[0.10]"
+            : "bg-[#181920]/84 border-white/[0.16] shadow-black/45"
         }`}
       >
-        <div className="relative grid grid-cols-4 w-[216px]">
-          <div
-            className="absolute inset-y-0 left-0 w-1/4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none"
-            style={{ transform: `translateX(${activeIdx * 100}%)` }}
-          >
-            <div
-              className="w-full h-full rounded-xl shadow-sm"
-              style={{ backgroundColor: pillBg }}
-            />
-          </div>
-
+        <div className="flex items-center gap-1">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                title={tab.label}
-                aria-label={tab.label}
+                aria-label={`${tab.label} (Ctrl+${tab.shortcut})`}
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => onChange(tab.id)}
-                style={isActive ? { color: pillInk } : undefined}
-                className={`relative z-10 h-[38px] flex items-center justify-center rounded-xl transition-colors duration-200 cursor-pointer ${
+                style={
                   isActive
-                    ? ""
+                    ? { backgroundColor: pillBg, color: pillInk }
+                    : { backgroundColor: "transparent" }
+                }
+                className={`group/nav relative h-[36px] flex items-center justify-center rounded-xl transition-[background-color,color,padding] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none cursor-pointer ${
+                  isActive
+                    ? "px-3.5 shadow-sm font-semibold"
                     : isLight
-                      ? "text-[#141418]/65 hover:text-[#141418]"
-                      : "text-white/65 hover:text-white"
+                      ? "px-2.5 text-[#141418]/78 hover:text-[#141418] hover:bg-black/[0.06]"
+                      : "px-2.5 text-white/80 hover:text-white hover:bg-white/[0.08]"
                 }`}
               >
-                <Icon name={tab.icon} className="w-[18px] h-[18px]" />
+                <Icon name={tab.icon} className="w-[17px] h-[17px] shrink-0" />
+                <span
+                  className={`grid transition-[grid-template-columns,opacity,margin] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    isActive
+                      ? "grid-cols-[1fr] opacity-100 ml-1.5"
+                      : "grid-cols-[0fr] opacity-0 ml-0"
+                  }`}
+                >
+                  <span className="overflow-hidden py-0.5 text-[12.5px] leading-[1.35] whitespace-nowrap">
+                    {tab.label}
+                  </span>
+                </span>
+                {!isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none opacity-0 delay-0 group-hover/nav:opacity-100 group-hover/nav:delay-[400ms] group-focus-visible/nav:opacity-100 group-focus-visible/nav:delay-[400ms] transition-opacity duration-150 motion-reduce:transition-none motion-reduce:delay-0 absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#141418] text-white text-[11px] font-medium whitespace-nowrap shadow-md"
+                  >
+                    {tab.label}
+                  </span>
+                )}
               </button>
             );
           })}

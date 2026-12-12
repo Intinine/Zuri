@@ -9,6 +9,8 @@ export const api = {
     invoke<AppSnapshot>("toggle_light", { ip, selectOnly }),
   setLightPower: (ip: string, isOn: boolean) =>
     invoke<AppSnapshot>("set_light_power", { ip, isOn }),
+  setRoomPower: (room: string, isOn: boolean) =>
+    invoke<AppSnapshot>("set_room_power", { room, isOn }),
   setLightBrightness: (ip: string, brightness: number) =>
     invoke<AppSnapshot>("set_light_brightness", { ip, brightness }),
   setLightTemperature: (ip: string, kelvin: number) =>
@@ -41,6 +43,8 @@ export const api = {
   removeRoom: (name: string) => invoke<AppSnapshot>("remove_room", { name }),
   savePresetColor: (r: number, g: number, b: number) =>
     invoke<AppSnapshot>("save_preset_color", { r, g, b }),
+  removePresetColor: (r: number, g: number, b: number) =>
+    invoke<AppSnapshot>("remove_preset_color", { r, g, b }),
   minimizeWindow: () => invoke<void>("minimize_window"),
   toggleMaximizeWindow: () => invoke<boolean>("toggle_maximize_window"),
   isWindowMaximized: () => invoke<boolean>("is_window_maximized"),

@@ -16,10 +16,11 @@ const DEBOUNCE_DELAY: Duration = Duration::from_millis(150);
 /// Callback invoked by the worker whenever an `Event` arrives so the UI wakes up.
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct DeviceTarget {
     pub protocol: LightProtocol,
     pub ip_address: String,
+    pub mac_address: String,
 }
 
 /// Commands pushed from the UI thread to the background Tokio runtime.
@@ -221,22 +222,61 @@ async fn run_worker(
                 let event_tx = event_tx.clone();
                 let waker = waker.clone();
                 tokio::spawn(async move {
+                    if targets.is_empty() {
+                        emit(&event_tx, &waker, Event::RefreshCompleted(Vec::new()));
+                        return;
+                    }
+
                     let mut set = JoinSet::new();
                     for target in targets {
                         let svc = service.clone();
                         set.spawn(async move {
-                            let res = svc
-                                .probe_device(&target.ip_address, Some(target.protocol), false)
-                                .await;
-                            (target.ip_address, res)
+                            let res = tokio::time::timeout(
+                                Duration::from_millis(2200),
+                                svc.probe_device(&target.ip_address, Some(target.protocol), false),
+                            )
+                            .await
+                            .ok()
+                            .flatten();
+                            (target, res)
                         });
                     }
-                    let mut updates = Vec::new();
+
+                    let mut results: Vec<(DeviceTarget, Option<SmartLight>)> = Vec::new();
                     while let Some(joined) = set.join_next().await {
                         if let Ok(item) = joined {
-                            updates.push(item);
+                            results.push(item);
                         }
                     }
+
+                    let mut missing_protocols: Vec<LightProtocol> = Vec::new();
+                    for (target, res) in &results {
+                        if res.is_none()
+                            && !SmartLight::normalized_mac(&target.mac_address).is_empty()
+                            && !missing_protocols.contains(&target.protocol)
+                        {
+                            missing_protocols.push(target.protocol);
+                        }
+                    }
+
+                    if !missing_protocols.is_empty() {
+                        let discovered = service
+                            .discover_protocols(&missing_protocols, Duration::from_millis(1500))
+                            .await;
+                        for (target, res) in &mut results {
+                            if res.is_none()
+                                && let Some(matched) =
+                                    discovered.iter().find(|d| d.same_mac(&target.mac_address))
+                            {
+                                *res = Some(matched.clone());
+                            }
+                        }
+                    }
+
+                    let updates = results
+                        .into_iter()
+                        .map(|(target, res)| (target.ip_address, res))
+                        .collect();
                     emit(&event_tx, &waker, Event::RefreshCompleted(updates));
                 });
             }
@@ -483,6 +523,7 @@ mod tests {
         let target = DeviceTarget {
             protocol: LightProtocol::WiZ,
             ip_address: "192.168.1.99".to_owned(),
+            ..Default::default()
         };
         for bri in [20, 40, 60, 85] {
             engine.send(Command::SetBrightness {
@@ -504,6 +545,57 @@ mod tests {
         }
         assert!(got_scan);
         assert!(woke.load(std::sync::atomic::Ordering::Relaxed));
+        engine.shutdown();
+    }
+
+    #[test]
+    fn refresh_all_recovers_device_by_mac_when_ip_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = Storage::new(
+            dir.path().join("data"),
+            dir.path().join("models"),
+            Vec::new(),
+        );
+
+        let mock = Arc::new(MockProvider {
+            proto: LightProtocol::WiZ,
+            lights: vec![SmartLight {
+                protocol: LightProtocol::WiZ,
+                ip_address: "192.168.1.55".to_owned(),
+                mac_address: "98:77:d5:b8:20:ac".to_owned(),
+                is_online: true,
+                is_on: true,
+                brightness: 77,
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let mut map: HashMap<LightProtocol, Arc<dyn LightProvider>> = HashMap::new();
+        map.insert(LightProtocol::WiZ, mock);
+        let service = UniversalLightService::with_providers(map);
+
+        let mut engine = LightEngine::spawn(storage, service, Arc::new(|| {}));
+        engine.send(Command::RefreshAll(vec![DeviceTarget {
+            protocol: LightProtocol::WiZ,
+            ip_address: "192.168.1.14".to_owned(),
+            mac_address: "9877d5b820ac".to_owned(),
+        }]));
+
+        std::thread::sleep(Duration::from_millis(250));
+        let mut recovered = false;
+        while let Some(ev) = engine.try_recv() {
+            if let Event::RefreshCompleted(updates) = ev {
+                assert_eq!(updates.len(), 1);
+                let (old_ip, fresh) = &updates[0];
+                assert_eq!(old_ip, "192.168.1.14");
+                let light = fresh.as_ref().expect("expected MAC fallback recovery");
+                assert_eq!(light.ip_address, "192.168.1.55");
+                assert_eq!(light.brightness, 77);
+                assert!(light.is_online);
+                recovered = true;
+            }
+        }
+        assert!(recovered);
         engine.shutdown();
     }
 }

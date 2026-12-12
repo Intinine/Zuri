@@ -145,6 +145,7 @@ pub struct AppSnapshot {
     pub settings: SettingsDto,
     pub selected_ip: Option<String>,
     pub is_scanning: bool,
+    pub is_refreshing: bool,
     pub status_message: Option<String>,
     pub demo_mode: bool,
     pub scenes: Vec<SceneDto>,

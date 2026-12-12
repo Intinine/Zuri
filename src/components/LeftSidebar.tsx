@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import type { LightDto, NavTab, SettingsDto } from "../types";
 import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import { BottomNavBar } from "./BottomNavBar";
+import { Icon } from "./Icons";
 import { LightTile } from "./LightTile";
 
 interface LeftSidebarProps {
@@ -10,7 +11,8 @@ interface LeftSidebarProps {
   activeTab: NavTab;
   settings: SettingsDto;
   onSelectTab: (tab: NavTab) => void;
-  onToggleAndSelect: (ip: string) => void;
+  onTogglePower: (ip: string, isOn: boolean) => void;
+  onToggleRoomPower: (room: string, isOn: boolean) => void;
   onSelectOnly: (ip: string) => void;
 }
 
@@ -20,17 +22,27 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   activeTab,
   settings,
   onSelectTab,
-  onToggleAndSelect,
+  onTogglePower,
+  onToggleRoomPower,
   onSelectOnly,
 }) => {
+  const [collapsedRooms, setCollapsedRooms] = useState<Record<string, boolean>>({});
   const isLight = isLightTheme(settings.themeMode);
+  const accentCss = rgbToCss(settings.accentColor, 1);
 
   const roomMap = new Map<string, LightDto[]>();
+  for (const room of settings.rooms) {
+    roomMap.set(room, []);
+  }
   for (const light of lights) {
-    const room = light.room.trim() || settings.rooms[0] || "Bedroom";
-    const list = roomMap.get(room) ?? [];
+    const rawRoom = light.room.trim() || settings.rooms[0] || "Bedroom";
+    const existingKey = Array.from(roomMap.keys()).find(
+      (k) => k.toLowerCase() === rawRoom.toLowerCase()
+    );
+    const key = existingKey ?? rawRoom;
+    const list = roomMap.get(key) ?? [];
     list.push(light);
-    roomMap.set(room, list);
+    roomMap.set(key, list);
   }
 
   const rooms = Array.from(roomMap.entries()).sort(([a], [b]) => {
@@ -41,8 +53,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     return rankA !== rankB ? rankA - rankB : a.localeCompare(b);
   });
 
+  const toggleCollapse = (roomName: string) => {
+    setCollapsedRooms((prev) => ({ ...prev, [roomName]: !prev[roomName] }));
+  };
+
   return (
-    <div className="w-[50%] min-w-[295px] max-w-[660px] h-full flex flex-col">
+    <div className="relative w-[50%] min-w-[295px] max-w-[660px] h-full flex flex-col">
       <h1
         className={`text-[clamp(22px,2.7vw,32px)] font-semibold leading-none tracking-[-0.02em] mb-3 ${
           isLight ? "text-[#141418]" : "text-white"
@@ -51,9 +67,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         Limelight
       </h1>
 
-      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll pr-1.5">
-        {lights.length === 0 ? (
-          <div className="pt-8 flex flex-col items-center justify-center text-center gap-3">
+      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll px-1">
+        {lights.length === 0 && rooms.length === 0 ? (
+          <div
+            style={{ paddingBottom: "var(--dock-clearance)" }}
+            className="pt-8 flex flex-col items-center justify-center text-center gap-3"
+          >
             <p
               className={`text-[15px] font-semibold ${
                 isLight ? "text-[#141418]" : "text-white"
@@ -65,7 +84,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               type="button"
               onClick={() => onSelectTab("discover")}
               style={{
-                backgroundColor: rgbToCss(settings.accentColor, 1),
+                backgroundColor: accentCss,
                 color: contrastInk(settings.accentColor),
               }}
               className="h-[30px] px-4 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-90 cursor-pointer"
@@ -74,38 +93,166 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             </button>
           </div>
         ) : (
-          <div className="pb-1">
-            {rooms.map(([roomName, roomLights], idx) => (
-              <div key={roomName}>
-                {idx > 0 && (
-                  <div
-                    className={`h-[1px] w-full mt-2 mb-2.5 ${
-                      isLight ? "bg-black/[0.11]" : "bg-white/[0.14]"
-                    }`}
-                  />
-                )}
-                <h2
-                  className={`text-[clamp(15px,1.7vw,20px)] font-semibold leading-tight mb-2 ${
-                    isLight ? "text-[#141418]" : "text-white"
-                  }`}
-                >
-                  {roomName}
-                </h2>
-                <div className="grid grid-cols-2 gap-2.5 mb-2.5">
-                  {roomLights.map((light) => (
-                    <LightTile
-                      key={light.ipAddress}
-                      light={light}
-                      isSelected={activeTab === "lights" && selectedIp === light.ipAddress}
-                      isLightMode={isLight}
-                      accentColor={settings.accentColor}
-                      onToggleAndSelect={onToggleAndSelect}
-                      onSelectOnly={onSelectOnly}
+          <div style={{ paddingBottom: "var(--dock-clearance)" }}>
+            {rooms.map(([roomName, roomLights], idx) => {
+              const isEmpty = roomLights.length === 0;
+              const isCollapsed = !!collapsedRooms[roomName];
+              const onLights = roomLights.filter((l) => l.isOn);
+              const allOn = !isEmpty && onLights.length === roomLights.length;
+              const someOn = !isEmpty && onLights.length > 0 && !allOn;
+              const avgBrightness =
+                onLights.length > 0
+                  ? Math.round(
+                      onLights.reduce((acc, l) => acc + l.brightness, 0) / onLights.length
+                    )
+                  : 0;
+
+              return (
+                <div key={roomName}>
+                  {idx > 0 && (
+                    <div
+                      className={`h-[1px] w-full mt-2.5 mb-2.5 ${
+                        isLight ? "bg-black/[0.11]" : "bg-white/[0.14]"
+                      }`}
                     />
-                  ))}
+                  )}
+
+                  {isEmpty ? (
+                    <div className="flex items-center justify-between gap-2 py-1 opacity-65">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h2
+                          className={`text-[clamp(14px,1.5vw,17px)] font-semibold leading-tight truncate ${
+                            isLight ? "text-[#141418]" : "text-white"
+                          }`}
+                        >
+                          {roomName}
+                        </h2>
+                        <span
+                          className={`text-[11.5px] font-medium ${
+                            isLight ? "text-[#141418]/75" : "text-white/75"
+                          }`}
+                        >
+                          Empty
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onSelectTab("discover")}
+                        className={`h-[26px] px-2.5 rounded-lg border text-[11.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                          isLight
+                            ? "border-black/20 text-[#141418] hover:bg-black/[0.06]"
+                            : "border-white/25 text-white/90 hover:bg-white/[0.08]"
+                        }`}
+                      >
+                        Add a light
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <button
+                          type="button"
+                          aria-expanded={!isCollapsed}
+                          aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${roomName}`}
+                          onClick={() => toggleCollapse(roomName)}
+                          className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer group"
+                        >
+                          <span
+                            className={`transition-transform duration-200 motion-reduce:transition-none ${
+                              isCollapsed ? "-rotate-90" : "rotate-0"
+                            } ${isLight ? "text-[#141418]/75" : "text-white/80"}`}
+                          >
+                            <Icon name="chevron" className="w-4 h-4" />
+                          </span>
+                          <h2
+                            className={`text-[clamp(15px,1.7vw,20px)] font-semibold leading-tight truncate ${
+                              isLight ? "text-[#141418]" : "text-white"
+                            }`}
+                          >
+                            {roomName}
+                          </h2>
+                        </button>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span
+                            title="Average brightness of active lights in room"
+                            className={`inline-flex items-center gap-1 text-[12px] font-medium tabular-nums ${
+                              isLight ? "text-[#141418]/80" : "text-white/84"
+                            }`}
+                          >
+                            <Icon name="sun" className="w-3.5 h-3.5" />
+                            <span>{onLights.length > 0 ? `${avgBrightness}%` : "Off"}</span>
+                          </span>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={allOn ? true : someOn ? "mixed" : false}
+                            aria-label={`Toggle all lights in ${roomName}`}
+                            title={
+                              allOn
+                                ? `Turn off all in ${roomName}`
+                                : `Turn on all in ${roomName}`
+                            }
+                            onClick={() => onToggleRoomPower(roomName, !allOn)}
+                            style={
+                              allOn
+                                ? { backgroundColor: accentCss }
+                                : someOn
+                                  ? { backgroundColor: rgbToCss(settings.accentColor, 0.50) }
+                                  : undefined
+                            }
+                            className={`relative w-[36px] h-[20px] rounded-full transition-colors duration-200 motion-reduce:transition-none cursor-pointer ${
+                              allOn || someOn
+                                ? ""
+                                : isLight
+                                  ? "bg-black/[0.18]"
+                                  : "bg-white/[0.22]"
+                            }`}
+                          >
+                            {someOn ? (
+                              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[10px] h-[2.5px] rounded-full bg-white shadow-xs" />
+                            ) : (
+                              <span
+                                className={`absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-full bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                                  allOn ? "translate-x-[16px]" : "translate-x-0"
+                                }`}
+                              />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {!isCollapsed && (
+                        <div className="grid grid-cols-2 gap-2.5 mb-2.5">
+                          {roomLights.map((light, tileIdx) => {
+                            const isLoneLast =
+                              roomLights.length % 2 === 1 && tileIdx === roomLights.length - 1;
+                            return (
+                              <div
+                                key={light.ipAddress}
+                                className={isLoneLast ? "col-span-2" : undefined}
+                              >
+                                <LightTile
+                                  light={light}
+                                  isSelected={
+                                    activeTab === "lights" && selectedIp === light.ipAddress
+                                  }
+                                  isLightMode={isLight}
+                                  accentColor={settings.accentColor}
+                                  onTogglePower={onTogglePower}
+                                  onSelectOnly={onSelectOnly}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

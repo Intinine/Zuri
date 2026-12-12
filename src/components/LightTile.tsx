@@ -1,16 +1,14 @@
-import React, { useEffect, useRef, useState } from "react";
-import { rgbToCss, tileAmbientBg } from "../lib/color";
+import React from "react";
+import { clamp, computeTileColors, hueDistanceDeg, rgbToCss } from "../lib/color";
 import type { LightDto, Rgb } from "../types";
 import { Icon } from "./Icons";
-
-const LONG_PRESS_MS = 360;
 
 interface LightTileProps {
   light: LightDto;
   isSelected: boolean;
   isLightMode: boolean;
   accentColor: Rgb;
-  onToggleAndSelect: (ip: string) => void;
+  onTogglePower: (ip: string, isOn: boolean) => void;
   onSelectOnly: (ip: string) => void;
 }
 
@@ -19,160 +17,142 @@ export const LightTile: React.FC<LightTileProps> = ({
   isSelected,
   isLightMode,
   accentColor,
-  onToggleAndSelect,
+  onTogglePower,
   onSelectOnly,
 }) => {
-  const [pressing, setPressing] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const firedRef = useRef(false);
-  const rafRef = useRef<number | null>(null);
-  const startRef = useRef<number>(0);
+  const { displayColor, iconColor, tileColor, bodyTintColor } = computeTileColors(light, isLightMode);
+  const brightnessPct = light.isOn ? clamp(light.brightness, 0, 100) : 0;
+  const accentCloseToLight =
+    isSelected && light.isOn && hueDistanceDeg(accentColor, displayColor) < 35;
 
-  const stopPress = () => {
-    setPressing(false);
-    setProgress(0);
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-  };
+  const borderColor = light.isOn
+    ? rgbToCss(tileColor, 0.40)
+    : "var(--tile-off-border)";
 
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
+  const subText = !light.isOnline
+    ? "Offline"
+    : light.isOn
+      ? `${light.brightness}%`
+      : "Off";
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
-    firedRef.current = false;
-    setPressing(true);
-    startRef.current = performance.now();
+  const tileTransition =
+    "background-color var(--tile-transition-duration) var(--tile-transition-easing), border-color var(--tile-transition-duration) var(--tile-transition-easing), box-shadow var(--tile-transition-duration) var(--tile-transition-easing), opacity var(--tile-transition-duration) var(--tile-transition-easing)";
 
-    const tick = (now: number) => {
-      const elapsed = now - startRef.current;
-      const pct = Math.min(1, elapsed / LONG_PRESS_MS);
-      setProgress(pct);
-      if (elapsed >= LONG_PRESS_MS) {
-        firedRef.current = true;
-        stopPress();
-        onSelectOnly(light.ipAddress);
-        return;
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-  };
+  const mergedGradientBg = [
+    `linear-gradient(to right, ${rgbToCss(tileColor, 0.14)} 0%, ${rgbToCss(tileColor, 0.14)} max(0px, calc(var(--tile-fill-pct) - var(--tile-fade-width))), ${rgbToCss(tileColor, 0)} var(--tile-fill-pct))`,
+    `linear-gradient(to right, ${rgbToCss(tileColor, 0.28)} 0%, ${rgbToCss(tileColor, 0)} 70%)`,
+  ].join(", ");
 
-  const handlePointerUp = () => {
-    if (!pressing) return;
-    const alreadyFired = firedRef.current;
-    stopPress();
-    if (!alreadyFired) {
-      onToggleAndSelect(light.ipAddress);
-    }
-  };
-
-  const handlePointerLeave = () => {
-    if (pressing) stopPress();
-  };
-
-  const bg = tileAmbientBg(light.activeColor, light.isOn, isLightMode);
-  const borderColor = isSelected
-    ? rgbToCss(accentColor, isLightMode ? 0.95 : 0.85)
-    : isLightMode
-      ? light.isOn
-        ? "rgba(20, 20, 24, 0.14)"
-        : "rgba(20, 20, 24, 0.09)"
-      : light.isOn
-        ? "rgba(255, 255, 255, 0.18)"
-        : "rgba(255, 255, 255, 0.09)";
-
-  const subText = !light.isOnline ? "Offline" : light.isOn ? `${light.brightness}%` : "Off";
-
-  const r = 21;
-  const circumference = 2 * Math.PI * r;
-  const dashOffset = circumference * (1 - progress);
+  const tileShadow = [
+    light.isOn ? "inset 0 1px 0 0 var(--tile-highlight-top)" : "",
+    accentCloseToLight ? `0 0 12px ${rgbToCss(accentColor, 0.45)}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ") || "none";
 
   return (
-    <button
-      type="button"
-      title="Click: toggle ON/OFF & open · Hold: open without toggling"
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerLeave}
-      onPointerCancel={handlePointerLeave}
+    <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={isSelected}
+      aria-label={`Select ${light.displayName}`}
+      onClick={() => onSelectOnly(light.ipAddress)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onToggleAndSelect(light.ipAddress);
+          onSelectOnly(light.ipAddress);
         }
       }}
       style={{
-        backgroundColor: bg,
+        height: "var(--tile-height)",
+        borderRadius: "var(--tile-radius)",
+        paddingInline: "var(--tile-padding-x)",
+        gap: "var(--tile-gap)",
+        backgroundColor: light.isOn ? bodyTintColor : "var(--tile-off-bg)",
         borderColor,
-        borderWidth: isSelected ? "1.75px" : "1px",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        outline: isSelected ? `2px solid ${rgbToCss(accentColor, 1)}` : "2px solid transparent",
+        outlineOffset: "1px",
+        boxShadow: tileShadow,
+        transition: tileTransition,
       }}
-      className="group relative h-[clamp(58px,9vh,72px)] w-full rounded-[14px] border border-solid px-3 flex items-center gap-2.5 text-left transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.02] active:scale-[0.97] cursor-pointer"
+      className="group relative w-full overflow-hidden flex items-center text-left cursor-pointer select-none focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
     >
-      <div className="relative w-[36px] h-[36px] shrink-0 flex items-center justify-center">
-        {light.isOn && (
-          <div
-            className="absolute -inset-1 rounded-full transition-opacity duration-300 pointer-events-none"
-            style={{ backgroundColor: rgbToCss(light.activeColor, isLightMode ? 0.24 : 0.18) }}
-          />
-        )}
+      {/* Merged left-to-right icon glow (28% -> 0% at 70%) + soft-feathered brightness fill (28px mask) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={
+          {
+            "--tile-fill-pct": `${brightnessPct}%`,
+            opacity: light.isOn ? 1 : 0,
+            backgroundImage: mergedGradientBg,
+            transition:
+              "--tile-fill-pct var(--tile-transition-duration) var(--tile-transition-easing), opacity var(--tile-transition-duration) var(--tile-transition-easing)",
+          } as React.CSSProperties
+        }
+      />
 
-        {pressing && progress > 0 && (
-          <svg
-            viewBox="0 0 46 46"
-            className="absolute -inset-[5px] w-[46px] h-[46px] -rotate-90 pointer-events-none"
-          >
-            <circle
-              cx="23"
-              cy="23"
-              r={r}
-              fill="none"
-              stroke={isLightMode ? "#141418" : "#FFFFFF"}
-              strokeWidth="2.2"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              strokeLinecap="round"
-            />
-          </svg>
-        )}
+      {/* Independent power toggle button */}
+      <button
+        type="button"
+        aria-label={
+          light.isOn
+            ? `Turn off ${light.displayName}`
+            : `Turn on ${light.displayName}`
+        }
+        aria-pressed={light.isOn}
+        title={light.isOn ? "Turn off" : "Turn on"}
+        onClick={(e) => {
+          e.stopPropagation();
+          onTogglePower(light.ipAddress, !light.isOn);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.stopPropagation();
+          }
+        }}
+        style={{
+          width: "var(--tile-icon-size)",
+          height: "var(--tile-icon-size)",
+          backgroundColor: light.isOn
+            ? rgbToCss(iconColor, 1)
+            : "var(--tile-off-icon-bg)",
+          color: light.isOn
+            ? "var(--tile-icon-dark-ink)"
+            : "var(--tile-off-icon-ink)",
+          boxShadow: light.isOn
+            ? `0 0 var(--tile-icon-glow-blur) ${rgbToCss(iconColor, 0.40)}`
+            : "none",
+          transition:
+            "background-color var(--tile-transition-duration) var(--tile-transition-easing), color var(--tile-transition-duration) var(--tile-transition-easing), box-shadow var(--tile-transition-duration) var(--tile-transition-easing), transform 150ms ease",
+        }}
+        className="relative z-10 shrink-0 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-color)]"
+      >
+        <Icon name={light.iconType} className="w-[18px] h-[18px]" />
+      </button>
 
+      <div className="relative z-10 flex flex-col justify-center min-w-0 flex-1">
         <div
-          className={`relative w-full h-full rounded-full flex items-center justify-center transition-colors duration-200 ${
-            light.isOn
-              ? isLightMode
-                ? "bg-[#141418] text-white shadow-sm"
-                : "bg-white/[0.97] text-[#141418]"
-              : isLightMode
-                ? "bg-black/[0.09] text-[#141418]/75"
-                : "bg-white/[0.20] text-white/85"
-          }`}
-        >
-          <Icon name={light.iconType} className="w-[18px] h-[18px]" />
-        </div>
-      </div>
-
-      <div className="flex flex-col justify-center min-w-0 flex-1">
-        <div
-          className={`text-[clamp(12.5px,1.25vw,15px)] font-medium leading-tight truncate ${
-            isLightMode ? "text-[#141418]" : "text-white"
-          }`}
+          style={{
+            color: light.isOn
+              ? "var(--tile-text-primary)"
+              : "var(--tile-text-secondary)",
+          }}
+          className="text-[clamp(12.5px,1.25vw,15px)] font-medium leading-tight truncate"
         >
           {light.displayName}
         </div>
         <div
-          className={`text-[11px] leading-tight mt-0.5 tabular-nums ${
-            isLightMode ? "text-[#141418]/65" : "text-white/68"
-          }`}
+          style={{
+            color: "var(--tile-text-secondary)",
+          }}
+          className="text-[13px] font-medium leading-tight mt-0.5 tabular-nums"
         >
           {subText}
         </div>
       </div>
-    </button>
+    </div>
   );
 };

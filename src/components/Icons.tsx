@@ -21,7 +21,11 @@ export type IconName =
   | "refresh"
   | "zap"
   | "rotate"
-  | "trash";
+  | "trash"
+  | "chevron"
+  | "more"
+  | "sun"
+  | "check";
 
 interface IconProps {
   name: IconName | string;
@@ -43,9 +47,9 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
     case "TableLamp":
       return (
         <svg {...common}>
-          <path d="M12 12v6" />
-          <path d="M4.077 10.615A1 1 0 0 0 5 12h14a1 1 0 0 0 .923-1.385l-3.077-7.384A2 2 0 0 0 15 2H9a2 2 0 0 0-1.846 1.23Z" />
-          <path d="M8 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z" />
+          <circle cx="12" cy="10" r="6" />
+          <path d="M9 16.5h6" />
+          <path d="M10 20h4" />
         </svg>
       );
     case "FloorLamp":
@@ -96,7 +100,10 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
     case "LightStrip":
       return (
         <svg {...common}>
-          <path d="M5 12h14" />
+          <path d="M3 16c2.5-5 5-5 7.5 0s5 5 7.5 0c1-2 2-3 3-3" />
+          <circle cx="6.75" cy="12.5" r="1" fill="currentColor" stroke="none" />
+          <circle cx="14.25" cy="19.5" r="1" fill="currentColor" stroke="none" />
+          <circle cx="18.75" cy="13.5" r="1" fill="currentColor" stroke="none" />
         </svg>
       );
     case "Spotlight":
@@ -207,6 +214,40 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
           <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
           <path d="M3 6h18" />
           <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </svg>
+      );
+    case "chevron":
+      return (
+        <svg {...common}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      );
+    case "more":
+      return (
+        <svg {...common}>
+          <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+          <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "sun":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2" />
+          <path d="M12 20v2" />
+          <path d="m4.93 4.93 1.41 1.41" />
+          <path d="m17.66 17.66 1.41 1.41" />
+          <path d="M2 12h2" />
+          <path d="M20 12h2" />
+          <path d="m6.34 17.66-1.41 1.41" />
+          <path d="m19.07 4.93-1.41 1.41" />
+        </svg>
+      );
+    case "check":
+      return (
+        <svg {...common}>
+          <path d="M20 6 9 17l-5-5" />
         </svg>
       );
     case "Bulb":

@@ -276,6 +276,19 @@ impl SmartLight {
         self.speed = fresh.speed;
         self.current_mode = fresh.current_mode;
     }
+
+    pub fn normalized_mac(raw: &str) -> String {
+        raw.chars()
+            .filter(|c| c.is_ascii_hexdigit())
+            .map(|c| c.to_ascii_lowercase())
+            .collect()
+    }
+
+    pub fn same_mac(&self, other_mac: &str) -> bool {
+        let a = Self::normalized_mac(&self.mac_address);
+        let b = Self::normalized_mac(other_mac);
+        !a.is_empty() && a == b
+    }
 }
 
 /// Normalized light snapshot (`0..=254` brightness) compatible with `Models/LightState.cs`.

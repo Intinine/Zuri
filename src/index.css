@@ -13,12 +13,75 @@
   --range-track: rgba(255, 255, 255, 0.18);
   --scroll-thumb: rgba(255, 255, 255, 0.18);
   --scroll-thumb-hover: rgba(255, 255, 255, 0.32);
+
+  /* Design tokens: Tile geometry, surfaces, typography & motion */
+  --tile-radius: 14px;
+  --tile-height: clamp(58px, 9vh, 72px);
+  --tile-padding-x: 12px;
+  --tile-gap: 10px;
+  --tile-icon-size: 36px;
+  --tile-icon-glow-blur: 14px;
+  --tile-glass-bg: rgba(18, 19, 25, 0.78);
+  --tile-body-tint-mix: 0.16;
+  --tile-fade-width: 28px;
+  --tile-off-bg: rgba(22, 23, 30, 0.56);
+  --tile-off-border: rgba(255, 255, 255, 0.14);
+  --tile-off-icon-bg: rgba(255, 255, 255, 0.12);
+  --tile-off-icon-ink: rgba(255, 255, 255, 0.45);
+  --tile-highlight-top: rgba(255, 255, 255, 0.14);
+  --tile-text-primary: #ffffff;
+  --tile-text-secondary: rgba(255, 255, 255, 0.84);
+  --tile-icon-dark-ink: #141418;
+  --tile-transition-duration: 200ms;
+  --tile-transition-easing: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Design tokens: Slider geometry & surfaces */
+  --slider-track-height: 8px;
+  --slider-thumb-size: 20px;
+  --slider-thumb-bg: #ffffff;
+  --slider-thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.38), 0 0 1px rgba(0, 0, 0, 0.25);
+  --slider-temp-gradient: linear-gradient(90deg, #ffa84a 0%, #ffc47a 32%, #ffe7c2 62%, #dce8ff 100%);
+  --slider-badge-bg: #141418;
+  --slider-badge-text: #ffffff;
+
+  /* Design tokens: Preset swatches */
+  --swatch-size: 48px;
+  --swatch-radius: 12px;
+
+  /* Design tokens: Floating dock in left pane */
+  --dock-bottom-margin: 16px;
+  --dock-clearance: 88px;
 }
 
 .theme-light {
   --range-track: rgba(20, 20, 24, 0.16);
   --scroll-thumb: rgba(20, 20, 24, 0.18);
   --scroll-thumb-hover: rgba(20, 20, 24, 0.34);
+
+  --tile-glass-bg: rgba(255, 255, 255, 0.82);
+  --tile-off-bg: rgba(235, 237, 244, 0.62);
+  --tile-off-border: rgba(20, 20, 24, 0.15);
+  --tile-off-icon-bg: rgba(20, 20, 24, 0.10);
+  --tile-off-icon-ink: rgba(20, 20, 24, 0.46);
+  --tile-highlight-top: rgba(255, 255, 255, 0.55);
+  --tile-text-primary: #141418;
+  --tile-text-secondary: rgba(20, 20, 24, 0.80);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --tile-transition-duration: 0ms;
+  }
+
+  .animate-tab-enter {
+    animation: none;
+  }
+}
+
+@property --tile-fill-pct {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
 }
 
 @layer base {
@@ -50,41 +113,6 @@
 
 .limelight-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
-}
-
-/* Slidebar-inspired Modern Range Slider */
-input[type="range"].modern-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--accent-color) 0%,
-    var(--accent-color) var(--pct, 25%),
-    var(--range-track) var(--pct, 25%),
-    var(--range-track) 100%
-  );
-  outline: none;
-  cursor: pointer;
-}
-
-input[type="range"].modern-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: 2.5px solid var(--accent-color);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
-  cursor: pointer;
-  transition: transform 0.12s ease;
-}
-
-input[type="range"].modern-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.14);
 }
 
 /* Slidebar Hue Slider */

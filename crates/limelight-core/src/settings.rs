@@ -7,6 +7,7 @@ pub enum ThemeMode {
     #[default]
     Dark,
     Light,
+    System,
 }
 
 impl<'de> Deserialize<'de> for ThemeMode {
@@ -14,18 +15,20 @@ impl<'de> Deserialize<'de> for ThemeMode {
         let raw = String::deserialize(deserializer)?;
         match raw.trim().to_ascii_lowercase().as_str() {
             "light" | "frosted" => Ok(Self::Light),
+            "system" | "auto" => Ok(Self::System),
             _ => Ok(Self::Dark),
         }
     }
 }
 
 impl ThemeMode {
-    pub const ALL: &'static [Self] = &[Self::Dark, Self::Light];
+    pub const ALL: &'static [Self] = &[Self::Dark, Self::Light, Self::System];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::Dark => "Dark",
             Self::Light => "Light",
+            Self::System => "System",
         }
     }
 }
@@ -114,13 +117,7 @@ impl Default for AppSettings {
             accent_color: Rgb::new(253, 253, 131),
             accent_tint_enabled: true,
             rooms: default_rooms(),
-            custom_presets: vec![
-                Rgb::new(255, 69, 69),   // #ff4545
-                Rgb::new(175, 180, 255), // #afb4ff
-                Rgb::new(156, 255, 85),  // #9cff55
-                Rgb::new(255, 179, 79),  // #ffb34f
-                Rgb::new(231, 68, 210),  // #e744d2
-            ],
+            custom_presets: Vec::new(),
         }
     }
 }

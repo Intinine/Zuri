@@ -26,6 +26,7 @@ struct AppState {
     settings: AppSettings,
     selected_ip: Option<String>,
     is_scanning: bool,
+    is_refreshing: bool,
     status_message: Option<String>,
     engine: LightEngine,
     window_effects: NativeWindowEffects,
@@ -39,6 +40,7 @@ impl AppState {
             settings: SettingsDto::from(&self.settings),
             selected_ip: self.selected_ip.clone(),
             is_scanning: self.is_scanning,
+            is_refreshing: self.is_refreshing,
             status_message: self.status_message.clone(),
             demo_mode: self.demo_mode,
             scenes: all_scenes_dto(),
@@ -65,6 +67,7 @@ impl AppState {
         DeviceTarget {
             protocol: light.protocol,
             ip_address: light.ip_address.clone(),
+            mac_address: light.mac_address.clone(),
         }
     }
 
@@ -192,6 +195,38 @@ fn set_light_power(
     };
     emit_snapshot(&app, &state.0);
     Ok(snapshot)
+}
+
+#[tauri::command]
+fn set_room_power(
+    room: String,
+    is_on: bool,
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> AppSnapshot {
+    let snapshot = {
+        let mut guard = state.0.lock().expect("app state lock poisoned");
+        let demo = guard.demo_mode;
+        let target_room = room.trim();
+        let mut targets = Vec::new();
+        for light in &mut guard.lights {
+            let light_room = if light.room.trim().is_empty() {
+                "Bedroom"
+            } else {
+                light.room.trim()
+            };
+            if light_room.eq_ignore_ascii_case(target_room) {
+                light.is_on = is_on;
+                targets.push(AppState::target_for(light));
+            }
+        }
+        if !demo && !targets.is_empty() {
+            guard.engine.send(Command::SetAllPower { targets, is_on });
+        }
+        guard.snapshot()
+    };
+    emit_snapshot(&app, &state.0);
+    snapshot
 }
 
 #[tauri::command]
@@ -385,11 +420,20 @@ fn scan_network(state: State<'_, SharedState>) -> AppSnapshot {
 #[tauri::command]
 fn refresh_all(state: State<'_, SharedState>) -> AppSnapshot {
     let mut guard = state.0.lock().expect("app state lock poisoned");
-    if !guard.demo_mode {
-        let targets = guard.lights.iter().map(AppState::target_for).collect();
-        guard.engine.send(Command::RefreshAll(targets));
+    if guard.demo_mode {
+        guard.is_refreshing = false;
+        guard.status_message = Some("Demo mode: refreshed sample devices".to_owned());
+    } else if guard.lights.is_empty() {
+        guard.is_refreshing = false;
+        guard.status_message = Some("No saved devices to refresh".to_owned());
+    } else {
+        if !guard.is_refreshing {
+            guard.is_refreshing = true;
+            let targets = guard.lights.iter().map(AppState::target_for).collect();
+            guard.engine.send(Command::RefreshAll(targets));
+        }
+        guard.status_message = Some("Refreshing devices...".to_owned());
     }
-    guard.status_message = Some("Refreshing devices...".to_owned());
     guard.snapshot()
 }
 
@@ -482,8 +526,19 @@ fn remove_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
 #[tauri::command]
 fn save_preset_color(r: u8, g: u8, b: u8, state: State<'_, SharedState>) -> AppSnapshot {
     let mut guard = state.0.lock().expect("app state lock poisoned");
-    guard.settings.custom_presets.insert(0, Rgb::new(r, g, b));
-    guard.settings.custom_presets.truncate(5);
+    let target = Rgb::new(r, g, b);
+    guard.settings.custom_presets.retain(|c| *c != target);
+    guard.settings.custom_presets.insert(0, target);
+    guard.settings.custom_presets.truncate(8);
+    guard.save_settings();
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn remove_preset_color(r: u8, g: u8, b: u8, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let target = Rgb::new(r, g, b);
+    guard.settings.custom_presets.retain(|c| *c != target);
     guard.save_settings();
     guard.snapshot()
 }
@@ -649,6 +704,12 @@ fn spawn_event_bridge(
                                     guard.selected_ip =
                                         guard.lights.first().map(|l| l.ip_address.clone());
                                 }
+                                if !guard.lights.is_empty() {
+                                    guard.is_refreshing = true;
+                                    let targets =
+                                        guard.lights.iter().map(AppState::target_for).collect();
+                                    guard.engine.send(Command::RefreshAll(targets));
+                                }
                             }
                         }
                         Event::ScanCompleted(found) => {
@@ -658,9 +719,17 @@ fn spawn_event_bridge(
                                 if let Some(existing) = guard
                                     .lights
                                     .iter_mut()
-                                    .find(|l| l.ip_address == fresh.ip_address)
+                                    .find(|l| {
+                                        l.same_mac(&fresh.mac_address)
+                                            || l.ip_address == fresh.ip_address
+                                    })
                                 {
+                                    let old_ip = existing.ip_address.clone();
                                     existing.apply_probe_update(&fresh);
+                                    let new_ip = existing.ip_address.clone();
+                                    if guard.selected_ip.as_deref() == Some(old_ip.as_str()) {
+                                        guard.selected_ip = Some(new_ip);
+                                    }
                                 } else {
                                     guard.lights.push(fresh);
                                 }
@@ -681,16 +750,50 @@ fn spawn_event_bridge(
                             }
                         }
                         Event::RefreshCompleted(updates) => {
-                            for (ip, maybe) in updates {
-                                if let Some(existing) =
-                                    guard.lights.iter_mut().find(|l| l.ip_address == ip)
-                                {
+                            guard.is_refreshing = false;
+                            let mut ip_changed = false;
+                            for (old_ip, maybe) in updates {
+                                let matched_idx = guard.lights.iter().position(|l| {
+                                    l.ip_address == old_ip
+                                        || maybe
+                                            .as_ref()
+                                            .is_some_and(|fresh| l.same_mac(&fresh.mac_address))
+                                });
+                                if let Some(idx) = matched_idx {
                                     if let Some(fresh) = maybe {
-                                        existing.apply_probe_update(&fresh);
+                                        if guard.lights[idx].ip_address != fresh.ip_address {
+                                            ip_changed = true;
+                                            if guard.selected_ip.as_deref() == Some(old_ip.as_str())
+                                            {
+                                                guard.selected_ip =
+                                                    Some(fresh.ip_address.clone());
+                                            }
+                                        }
+                                        guard.lights[idx].apply_probe_update(&fresh);
                                     } else {
-                                        existing.is_online = false;
+                                        guard.lights[idx].is_online = false;
                                     }
                                 }
+                            }
+                            if ip_changed {
+                                guard.save_devices();
+                            }
+                            if guard.status_message.as_deref() == Some("Refreshing devices...") {
+                                let online = guard.lights.iter().filter(|l| l.is_online).count();
+                                let total = guard.lights.len();
+                                guard.status_message = Some(if total == 0 {
+                                    "No saved devices to refresh".to_owned()
+                                } else {
+                                    format!("Refresh complete · {online}/{total} online")
+                                });
+                            }
+                        }
+                        Event::PowerResult { ip, success, .. } => {
+                            if success
+                                && let Some(existing) =
+                                    guard.lights.iter_mut().find(|l| l.ip_address == ip)
+                            {
+                                existing.is_online = true;
                             }
                         }
                         Event::DeviceProbed { ip, result } => {
@@ -750,13 +853,14 @@ fn spawn_refresh_loop(state: Arc<Mutex<AppState>>) {
             loop {
                 std::thread::sleep(Duration::from_secs(1));
                 elapsed_secs += 1;
-                let guard = state.lock().expect("app state lock poisoned");
-                if guard.demo_mode || guard.lights.is_empty() {
+                let mut guard = state.lock().expect("app state lock poisoned");
+                if guard.demo_mode || guard.lights.is_empty() || guard.is_refreshing || guard.is_scanning {
                     continue;
                 }
                 let interval = guard.settings.refresh_interval_secs();
                 if elapsed_secs >= interval {
                     elapsed_secs = 0;
+                    guard.is_refreshing = true;
                     let targets = guard.lights.iter().map(AppState::target_for).collect();
                     guard.engine.send(Command::RefreshAll(targets));
                 }
@@ -804,6 +908,7 @@ pub fn run() {
         settings: AppSettings::default(),
         selected_ip,
         is_scanning: false,
+        is_refreshing: false,
         status_message: None,
         engine,
         window_effects: NativeWindowEffects,
@@ -848,6 +953,7 @@ pub fn run() {
             select_light,
             toggle_light,
             set_light_power,
+            set_room_power,
             set_light_brightness,
             set_light_temperature,
             set_light_rgb,
@@ -863,6 +969,7 @@ pub fn run() {
             add_room,
             remove_room,
             save_preset_color,
+            remove_preset_color,
             minimize_window,
             toggle_maximize_window,
             is_window_maximized,
@@ -884,6 +991,7 @@ mod tests {
             settings: AppSettings::default(),
             selected_ip: Some("192.168.1.42".to_owned()),
             is_scanning: false,
+            is_refreshing: false,
             status_message: None,
             engine: LightEngine::detached(),
             window_effects: NativeWindowEffects,

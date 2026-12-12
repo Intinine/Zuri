@@ -15,6 +15,19 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavTab>("lights");
   const [lightSettingsOpen, setLightSettingsOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
+  const [systemPrefersLight, setSystemPrefersLight] = useState<boolean>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: light)").matches
+      : false
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = (e: MediaQueryListEvent) => setSystemPrefersLight(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -45,19 +58,13 @@ export const App: React.FC = () => {
     );
   }
 
-  const { lights, settings, selectedIp, isScanning, statusMessage, iconKinds } = snapshot;
+  const { lights, settings, selectedIp, isScanning, isRefreshing, statusMessage, iconKinds } = snapshot;
   const selectedLight =
     lights.find((l) => l.ipAddress === selectedIp) ?? lights[0] ?? null;
 
-  const isLight = isLightTheme(settings.themeMode);
-  const surfaceColor = windowSurfaceColor(settings);
+  const isLight = isLightTheme(settings.themeMode, systemPrefersLight);
+  const surfaceColor = windowSurfaceColor(settings, systemPrefersLight);
   const accentHex = rgbToHex(settings.accentColor);
-
-  const handleToggleAndSelect = async (ip: string) => {
-    const next = await api.toggleLight(ip, false);
-    setSnapshot(next);
-    setActiveTab("lights");
-  };
 
   const handleSelectOnly = async (ip: string) => {
     const next = await api.toggleLight(ip, true);
@@ -67,6 +74,11 @@ export const App: React.FC = () => {
 
   const handleTogglePower = async (ip: string, isOn: boolean) => {
     const next = await api.setLightPower(ip, isOn);
+    setSnapshot(next);
+  };
+
+  const handleToggleRoomPower = async (room: string, isOn: boolean) => {
+    const next = await api.setRoomPower(room, isOn);
     setSnapshot(next);
   };
 
@@ -86,12 +98,46 @@ export const App: React.FC = () => {
   };
 
   const handleTemperatureChange = async (ip: string, kelvin: number) => {
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            lights: prev.lights.map((l) =>
+              l.ipAddress === ip
+                ? { ...l, colorTemperature: kelvin, currentMode: "Temperature" }
+                : l
+            ),
+          }
+        : prev
+    );
     const next = await api.setLightTemperature(ip, kelvin);
     setSnapshot(next);
   };
 
   const handleRgbChange = async (ip: string, rgb: Rgb) => {
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            lights: prev.lights.map((l) =>
+              l.ipAddress === ip
+                ? { ...l, color: rgb, activeColor: rgb, currentMode: "Color" }
+                : l
+            ),
+          }
+        : prev
+    );
     const next = await api.setLightRgb(ip, rgb.r, rgb.g, rgb.b);
+    setSnapshot(next);
+  };
+
+  const handleSavePreset = async (rgb: Rgb) => {
+    const next = await api.savePresetColor(rgb.r, rgb.g, rgb.b);
+    setSnapshot(next);
+  };
+
+  const handleRemovePreset = async (rgb: Rgb) => {
+    const next = await api.removePresetColor(rgb.r, rgb.g, rgb.b);
     setSnapshot(next);
   };
 
@@ -117,6 +163,17 @@ export const App: React.FC = () => {
         isLight ? "theme-light" : ""
       } ${maximized ? "rounded-none" : "rounded-[8px]"}`}
     >
+      {/* Subtle lower-half contrast scrim on acrylic background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{
+          background: isLight
+            ? "linear-gradient(to bottom, transparent 42%, rgba(235, 238, 246, 0.34) 100%)"
+            : "linear-gradient(to bottom, transparent 42%, rgba(6, 7, 12, 0.34) 100%)",
+        }}
+      />
+
       <TitleBar
         isLight={isLight}
         maximized={maximized}
@@ -126,14 +183,15 @@ export const App: React.FC = () => {
       />
 
       {/* Compact responsive 2-column content area */}
-      <div className="flex-1 min-h-0 px-[clamp(14px,2vw,24px)] pb-[clamp(12px,1.8vh,20px)] pt-0.5 flex">
+      <div className="relative z-10 flex-1 min-h-0 px-[clamp(14px,2vw,24px)] pb-[clamp(12px,1.8vh,20px)] pt-0.5 flex">
         <LeftSidebar
           lights={lights}
           selectedIp={selectedLight?.ipAddress ?? null}
           activeTab={activeTab}
           settings={settings}
           onSelectTab={setActiveTab}
-          onToggleAndSelect={handleToggleAndSelect}
+          onTogglePower={handleTogglePower}
+          onToggleRoomPower={handleToggleRoomPower}
           onSelectOnly={handleSelectOnly}
         />
 
@@ -154,6 +212,17 @@ export const App: React.FC = () => {
               onBrightnessChange={handleBrightnessChange}
               onTemperatureChange={handleTemperatureChange}
               onRgbChange={handleRgbChange}
+              onSavePreset={handleSavePreset}
+              onRemovePreset={handleRemovePreset}
+              onUpdateLightMeta={(ip, customName, room, iconType) => {
+                void api
+                  .updateLightSettings(ip, customName, room, iconType)
+                  .then(setSnapshot);
+              }}
+              onPulseLight={(ip) => void api.pulseLight(ip)}
+              onRemoveLight={(ip) => {
+                void api.removeLight(ip).then(setSnapshot);
+              }}
               onOpenLightSettings={() => setLightSettingsOpen(true)}
             />
           )}
@@ -161,6 +230,7 @@ export const App: React.FC = () => {
           {activeTab === "discover" && (
             <DiscoverPane
               isScanning={isScanning}
+              isRefreshing={isRefreshing}
               statusMessage={statusMessage}
               settings={settings}
               onScanNetwork={() => void api.scanNetwork().then(setSnapshot)}

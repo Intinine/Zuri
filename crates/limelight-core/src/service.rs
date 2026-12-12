@@ -48,10 +48,21 @@ impl UniversalLightService {
 
     /// Discovers devices across all registered protocols concurrently and deduplicates by IP.
     pub async fn discover_all(&self, timeout: Duration) -> Vec<SmartLight> {
+        self.discover_protocols(LightProtocol::ALL, timeout).await
+    }
+
+    /// Discovers devices for the given subset of protocols concurrently and deduplicates by IP.
+    pub async fn discover_protocols(
+        &self,
+        protocols: &[LightProtocol],
+        timeout: Duration,
+    ) -> Vec<SmartLight> {
         let mut set = JoinSet::new();
-        for provider in self.providers.values() {
-            let provider = provider.clone();
-            set.spawn(async move { provider.discover(timeout).await });
+        for proto in protocols {
+            if let Some(provider) = self.providers.get(proto) {
+                let provider = provider.clone();
+                set.spawn(async move { provider.discover(timeout).await });
+            }
         }
 
         let mut by_ip: HashMap<String, SmartLight> = HashMap::new();

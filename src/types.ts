@@ -1,5 +1,5 @@
 export type LightMode = "White" | "Temperature" | "Color" | "Scene";
-export type ThemeMode = "Dark" | "Light";
+export type ThemeMode = "Dark" | "Light" | "System";
 export type NavTab = "lights" | "automations" | "discover" | "settings";
 
 export interface Rgb {
@@ -68,6 +68,7 @@ export interface AppSnapshot {
   settings: SettingsDto;
   selectedIp: string | null;
   isScanning: boolean;
+  isRefreshing: boolean;
   statusMessage: string | null;
   demoMode: boolean;
   scenes: SceneDto[];

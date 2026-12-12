@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { contrastInk, isLightTheme, rgbEqual, rgbToCss, rgbToHex } from "../lib/color";
 import type { Rgb, SettingsDto, SettingsPatch, ThemeMode } from "../types";
 import { ColorPopover } from "./ColorPopover";
+import { Slider } from "./Slider";
 
 interface SettingsPaneProps {
   settings: SettingsDto;
@@ -13,6 +14,7 @@ interface SettingsPaneProps {
 const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
   { mode: "Dark", label: "Dark" },
   { mode: "Light", label: "Light" },
+  { mode: "System", label: "System" },
 ];
 
 const ACCENT_PALETTE: { name: string; rgb: Rgb }[] = [
@@ -32,13 +34,42 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
 }) => {
   const [roomInput, setRoomInput] = useState("");
   const [accentPickerOpen, setAccentPickerOpen] = useState(false);
+  const [pendingDeleteRoom, setPendingDeleteRoom] = useState<string | null>(null);
+  const [undoRoom, setUndoRoom] = useState<string | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
 
   const isLight = isLightTheme(settings.themeMode);
   const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/65" : "text-white/65";
+  const mutedText = isLight ? "text-[#141418]/80" : "text-white/82";
   const cardSurface = isLight
-    ? "bg-white/[0.72] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.07] border-white/[0.10]";
+    ? "bg-white/[0.76] border-black/[0.09] shadow-xs"
+    : "bg-white/[0.075] border-white/[0.11]";
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+    };
+  }, []);
+
+  const confirmRemoveRoom = (room: string) => {
+    onRemoveRoom(room);
+    setPendingDeleteRoom(null);
+    setUndoRoom(room);
+    if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = window.setTimeout(() => {
+      setUndoRoom(null);
+    }, 6000);
+  };
+
+  const handleUndoRemoveRoom = () => {
+    if (!undoRoom) return;
+    onAddRoom(undoRoom);
+    setUndoRoom(null);
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  };
 
   const accentHex = rgbToHex(settings.accentColor);
   const accentCss = rgbToCss(settings.accentColor, 1);
@@ -93,8 +124,8 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                       active
                         ? "shadow-xs"
                         : isLight
-                          ? "text-[#141418]/70 hover:text-[#141418]"
-                          : "text-white/70 hover:text-white"
+                          ? "text-[#141418]/80 hover:text-[#141418]"
+                          : "text-white/82 hover:text-white"
                     }`}
                   >
                     {opt.label}
@@ -130,7 +161,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
               }`}
             >
               <span
-                className={`absolute top-[2px] left-[2px] w-[17px] h-[17px] rounded-full bg-[#141418] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`absolute top-[2px] left-[2px] w-[17px] h-[17px] rounded-full bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                   settings.transparencyEnabled ? "translate-x-[17px]" : "translate-x-0"
                 }`}
               />
@@ -155,18 +186,17 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                 {opacityPct}%
               </span>
             </div>
-            <input
-              type="range"
+            <Slider
+              label="Window Opacity"
+              value={opacityPct}
               min={0}
-              max={0.9}
-              step={0.01}
-              value={settings.windowOpacity}
+              max={90}
+              step={1}
+              variant="fill"
+              fillColor={accentCss}
               disabled={!settings.transparencyEnabled}
-              style={{ "--pct": `${(settings.windowOpacity / 0.9) * 100}%` } as React.CSSProperties}
-              onChange={(e) =>
-                onUpdateSettings({ windowOpacity: parseFloat(e.target.value) })
-              }
-              className="modern-slider"
+              formatValue={(v) => `${v}%`}
+              onChange={(pct) => onUpdateSettings({ windowOpacity: pct / 100 })}
             />
           </div>
 
@@ -268,7 +298,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
               }`}
             >
               <span
-                className={`absolute top-[2px] left-[2px] w-[17px] h-[17px] rounded-full bg-[#141418] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`absolute top-[2px] left-[2px] w-[17px] h-[17px] rounded-full bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                   settings.accentTintEnabled ? "translate-x-[17px]" : "translate-x-0"
                 }`}
               />
@@ -317,11 +347,11 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                     type="button"
                     aria-label={`Remove ${room}`}
                     title={`Remove ${room}`}
-                    onClick={() => onRemoveRoom(room)}
+                    onClick={() => setPendingDeleteRoom(room)}
                     className={`w-4 h-4 rounded flex items-center justify-center transition-colors cursor-pointer ${
                       isLight
-                        ? "hover:bg-black/[0.12] text-[#141418]/70"
-                        : "hover:bg-white/[0.18] text-white/70"
+                        ? "hover:bg-black/[0.12] text-[#141418]/75"
+                        : "hover:bg-white/[0.18] text-white/80"
                     }`}
                   >
                     <svg width="9" height="9" viewBox="0 0 10 10" className="block">
@@ -333,8 +363,66 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
               </div>
             ))}
           </div>
+
+          {pendingDeleteRoom && (
+            <div
+              role="alertdialog"
+              aria-label={`Confirm deleting ${pendingDeleteRoom}`}
+              className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-[12px] ${
+                isLight
+                  ? "bg-black/[0.05] border-black/[0.12] text-[#141418]"
+                  : "bg-white/[0.06] border-white/[0.14] text-white"
+              }`}
+            >
+              <span className="min-w-0 truncate">
+                Delete <strong>{pendingDeleteRoom}</strong>?
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteRoom(null)}
+                  className={`h-[26px] px-2.5 rounded-lg text-[11.5px] font-semibold cursor-pointer ${
+                    isLight
+                      ? "bg-black/[0.08] hover:bg-black/[0.14] text-[#141418]"
+                      : "bg-white/[0.12] hover:bg-white/[0.20] text-white"
+                  }`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => confirmRemoveRoom(pendingDeleteRoom)}
+                  className="h-[26px] px-2.5 rounded-lg text-[11.5px] font-semibold bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      {undoRoom && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-16 right-5 z-40 rounded-xl border px-3 py-2 backdrop-blur-xl shadow-xl flex items-center gap-3 text-[12.5px] font-medium ${
+            isLight
+              ? "bg-[#f8faff]/[0.95] border-black/[0.14] text-[#141418]"
+              : "bg-[#151722]/[0.95] border-white/[0.16] text-white"
+          }`}
+        >
+          <span>Removed &ldquo;{undoRoom}&rdquo;</span>
+          <button
+            type="button"
+            onClick={handleUndoRemoveRoom}
+            style={{ backgroundColor: accentCss, color: accentInk }}
+            className="h-[24px] px-2.5 rounded-lg text-[11.5px] font-semibold cursor-pointer hover:opacity-90"
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   );
 };
