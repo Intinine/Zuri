@@ -1,0 +1,55 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build universal app (wgpu / Metal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust (both Apple targets)
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace
+
+      - name: Check that no OpenGL backend is linked
+        run: |
+          if cargo tree -p limelight-platform -e features -i wgpu-hal 2>/dev/null | grep -Eq 'wgpu-hal feature "(gles|vulkan)"'; then
+            echo "wgpu-hal was built with a GL or Vulkan backend" >&2
+            exit 1
+          fi
+
+      - name: Build app and DMG
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: Limelight-macos-universal-dmg
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error

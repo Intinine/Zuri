@@ -7,6 +7,7 @@ import { LightSettingsModal } from "./components/LightSettingsModal";
 import { SettingsPane } from "./components/SettingsPane";
 import { TitleBar } from "./components/TitleBar";
 import { isLightTheme, rgbToHex, windowSurfaceColor } from "./lib/color";
+import { isMac } from "./lib/platform";
 import { api } from "./lib/tauri";
 import type { AppSnapshot, NavTab, Rgb, SettingsPatch } from "./types";
 
@@ -39,7 +40,11 @@ export const App: React.FC = () => {
 
   if (!snapshot) {
     return (
-      <div className="w-full h-full rounded-[8px] bg-[#0c0d12]/80 flex items-center justify-center text-white/70 text-sm">
+      <div
+        className={`w-full h-full flex items-center justify-center text-white/70 text-sm ${
+          isMac ? "" : "rounded-[8px] bg-[#0c0d12]/80"
+        }`}
+      >
         Loading Limelight...
       </div>
     );
@@ -50,7 +55,9 @@ export const App: React.FC = () => {
     lights.find((l) => l.ipAddress === selectedIp) ?? lights[0] ?? null;
 
   const isLight = isLightTheme(settings.themeMode);
-  const surfaceColor = windowSurfaceColor(settings);
+  // On macOS the tinted surface is drawn natively by wgpu (Metal) behind the
+  // transparent webview, over AppKit's material, so the page paints none.
+  const surfaceColor = isMac ? "transparent" : windowSurfaceColor(settings);
   const accentHex = rgbToHex(settings.accentColor);
 
   const handleToggleAndSelect = async (ip: string) => {
@@ -115,7 +122,7 @@ export const App: React.FC = () => {
       }
       className={`relative w-full h-full flex flex-col overflow-hidden transition-colors duration-200 ${
         isLight ? "theme-light" : ""
-      } ${maximized ? "rounded-none" : "rounded-[8px]"}`}
+      } ${maximized || isMac ? "rounded-none" : "rounded-[8px]"}`}
     >
       <TitleBar
         isLight={isLight}

@@ -82,13 +82,15 @@ impl AppState {
         } else {
             base
         };
-        self.window_effects.apply_acrylic(
-            window,
-            self.settings.transparency_enabled,
-            self.settings.window_opacity as f32,
-            tint_rgb,
-            dark_mode,
-        );
+        let transparency_enabled = self.settings.transparency_enabled;
+        let opacity = self.settings.window_opacity as f32;
+        let effects = self.window_effects;
+        // AppKit views and the Metal layer behind the macOS backdrop are
+        // main-thread only, and this is called from the event bridge too.
+        let target = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            effects.apply_acrylic(&target, transparency_enabled, opacity, tint_rgb, dark_mode);
+        });
     }
 
     fn tray_tooltip(&self) -> String {
@@ -103,6 +105,23 @@ impl AppState {
 }
 
 struct SharedState(Arc<Mutex<AppState>>);
+
+/// Brings the main window back from the tray (or the Dock on macOS).
+fn show_main_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+        NativeWindowEffects.window_shown();
+    }
+}
+
+/// Hides the window to the tray and lets its GPU resources go meanwhile.
+fn hide_to_tray(window: &tauri::Window) -> tauri::Result<()> {
+    window.hide()?;
+    NativeWindowEffects.window_hidden();
+    Ok(())
+}
 
 fn emit_snapshot(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
     let (snapshot, tooltip) = {
@@ -517,7 +536,7 @@ fn close_window(window: WebviewWindow, state: State<'_, SharedState>) -> Result<
         guard.settings.minimize_to_tray
     };
     if minimize_to_tray {
-        window.hide().map_err(|e| e.to_string())
+        hide_to_tray(&window.as_ref().window()).map_err(|e| e.to_string())
     } else {
         window.close().map_err(|e| e.to_string())
     }
@@ -559,13 +578,7 @@ fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()>
 
     builder
         .on_menu_event(move |app, event| match event.id().as_ref() {
-            "show" => {
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.show();
-                    let _ = win.unminimize();
-                    let _ = win.set_focus();
-                }
-            }
+            "show" => show_main_window(app),
             "all_on" | "all_off" => {
                 let is_on = event.id().as_ref() == "all_on";
                 {
@@ -608,11 +621,7 @@ fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()>
             } = event
             {
                 let app = tray.app_handle();
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.show();
-                    let _ = win.unminimize();
-                    let _ = win.set_focus();
-                }
+                show_main_window(app);
                 emit_snapshot(app, &state_click);
             }
         })
@@ -831,17 +840,23 @@ pub fn run() {
             }
             Ok(())
         })
-        .on_window_event(move |window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(move |window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 let minimize_to_tray = state_for_close
                     .lock()
                     .map(|g| g.settings.minimize_to_tray)
                     .unwrap_or(false);
                 if minimize_to_tray {
                     api.prevent_close();
-                    let _ = window.hide();
+                    let _ = hide_to_tray(window);
                 }
             }
+            // Window events arrive on the main thread, where the macOS
+            // backdrop redraws at the new size.
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                NativeWindowEffects.window_resized();
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
@@ -868,8 +883,21 @@ pub fn run() {
             is_window_maximized,
             close_window,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Limelight Tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building Limelight Tauri application")
+        .run(|app, event| {
+            // Clicking the Dock icon while the window is in the tray.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                show_main_window(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
 
 #[cfg(test)]

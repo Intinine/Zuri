@@ -23,7 +23,8 @@ custom-protocol = ["tauri/custom-protocol"]
 [dependencies]
 limelight-core.workspace = true
 limelight-platform.workspace = true
-tauri = { version = "2", features = ["tray-icon"] }
+# macos-private-api: a transparent WKWebView over the macOS backdrop.
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
