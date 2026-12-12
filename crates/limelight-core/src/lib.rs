@@ -1,5 +1,5 @@
 //! Pure domain models, color math, smart-lighting protocol drivers,
-//! persistent storage, and async command/event engine for Limelight.
+//! persistent storage, and async command/event engine for Zuri.
 
 pub mod color;
 pub mod engine;

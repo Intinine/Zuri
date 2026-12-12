@@ -3,9 +3,12 @@ import { contrastInk, isLightTheme, rgbEqual, rgbToCss, rgbToHex } from "../lib/
 import type { Rgb, SettingsDto, SettingsPatch, ThemeMode } from "../types";
 import { ColorPopover } from "./ColorPopover";
 import { Slider } from "./Slider";
+import { Switch } from "./Switch";
 
 interface SettingsPaneProps {
   settings: SettingsDto;
+  /** Demo was forced with --demo on the command line, so the switch is fixed on. */
+  demoLocked: boolean;
   onUpdateSettings: (patch: SettingsPatch) => void;
   onAddRoom: (name: string) => void;
   onRemoveRoom: (name: string) => void;
@@ -28,6 +31,7 @@ const ACCENT_PALETTE: { name: string; rgb: Rgb }[] = [
 
 export const SettingsPane: React.FC<SettingsPaneProps> = ({
   settings,
+  demoLocked,
   onUpdateSettings,
   onAddRoom,
   onRemoveRoom,
@@ -88,14 +92,14 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
   return (
     <div className="relative h-full flex flex-col p-1">
       <h2
-        className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight mb-2.5 ${primaryText}`}
+        className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight mb-4 ${primaryText}`}
       >
         Settings
       </h2>
 
-      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll pr-1 flex flex-col gap-2.5 pb-1">
+      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll pr-1.5 flex flex-col gap-[var(--space-stack)] pb-2">
         {/* Appearance Card */}
-        <div className={`relative rounded-2xl border px-3.5 py-3 flex flex-col gap-3 ${cardSurface}`}>
+        <div className={`animate-rise relative rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-4 ${cardSurface}`}>
           <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Appearance</h3>
 
           {/* Light & Dark Mode */}
@@ -120,7 +124,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                         ? { backgroundColor: accentCss, color: accentInk }
                         : undefined
                     }
-                    className={`h-[26px] px-3 rounded-[9px] text-[12px] font-semibold transition-colors cursor-pointer ${
+                    className={`press h-[28px] px-3.5 rounded-[10px] text-[12px] font-semibold cursor-pointer ${
                       active
                         ? "shadow-xs"
                         : isLight
@@ -143,29 +147,13 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                 Enable blurred Acrylic glass backdrop
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.transparencyEnabled}
-              aria-label="Transparency"
-              onClick={() =>
-                onUpdateSettings({ transparencyEnabled: !settings.transparencyEnabled })
-              }
-              style={settings.transparencyEnabled ? { backgroundColor: accentCss } : undefined}
-              className={`relative w-[38px] h-[21px] shrink-0 rounded-full transition-colors duration-200 cursor-pointer ${
-                settings.transparencyEnabled
-                  ? ""
-                  : isLight
-                    ? "bg-black/[0.18]"
-                    : "bg-white/[0.20]"
-              }`}
-            >
-              <span
-                className={`absolute top-[2px] left-[2px] w-[17px] h-[17px] rounded-full bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                  settings.transparencyEnabled ? "translate-x-[17px]" : "translate-x-0"
-                }`}
-              />
-            </button>
+            <Switch
+              checked={settings.transparencyEnabled}
+              label="Transparency"
+              accentCss={accentCss}
+              isLight={isLight}
+              onChange={(next) => onUpdateSettings({ transparencyEnabled: next })}
+            />
           </div>
 
           {/* Opacity Slider (Slidebar-style) */}
@@ -280,34 +268,21 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                 Theme window glass surface with the selected accent color
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.accentTintEnabled}
-              aria-label="Tint Window with Accent"
-              onClick={() =>
-                onUpdateSettings({ accentTintEnabled: !settings.accentTintEnabled })
-              }
-              style={settings.accentTintEnabled ? { backgroundColor: accentCss } : undefined}
-              className={`relative w-[38px] h-[21px] shrink-0 rounded-full transition-colors duration-200 cursor-pointer ${
-                settings.accentTintEnabled
-                  ? ""
-                  : isLight
-                    ? "bg-black/[0.18]"
-                    : "bg-white/[0.20]"
-              }`}
-            >
-              <span
-                className={`absolute top-[2px] left-[2px] w-[17px] h-[17px] rounded-full bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                  settings.accentTintEnabled ? "translate-x-[17px]" : "translate-x-0"
-                }`}
-              />
-            </button>
+            <Switch
+              checked={settings.accentTintEnabled}
+              label="Tint Window with Accent"
+              accentCss={accentCss}
+              isLight={isLight}
+              onChange={(next) => onUpdateSettings({ accentTintEnabled: next })}
+            />
           </div>
         </div>
 
         {/* Rooms Management Card */}
-        <div className={`rounded-2xl border px-3.5 py-3 flex flex-col gap-2.5 ${cardSurface}`}>
+        <div
+          style={{ "--i": 1 } as React.CSSProperties}
+          className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-3.5 ${cardSurface}`}
+        >
           <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Rooms</h3>
 
           <form onSubmit={handleAddRoom} className="flex items-center gap-2">
@@ -325,7 +300,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
             <button
               type="submit"
               style={{ backgroundColor: accentCss, color: accentInk }}
-              className="h-[30px] px-3.5 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-90 cursor-pointer shrink-0"
+              className="h-[30px] px-3.5 rounded-xl text-[12px] font-semibold press hover:opacity-90 cursor-pointer shrink-0"
             >
               Add
             </button>
@@ -399,6 +374,29 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
               </div>
             </div>
           )}
+        </div>
+
+        {/* Demo Mode Card */}
+        <div
+          style={{ "--i": 2 } as React.CSSProperties}
+          className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex items-center justify-between gap-4 ${cardSurface}`}
+        >
+          <div className="min-w-0">
+            <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Demo Mode</h3>
+            <p className={`text-[11.5px] mt-1 leading-snug ${mutedText}`}>
+              {demoLocked
+                ? "Started with --demo, so sample lights stay on until you restart without it."
+                : "Show sample lights instead of your own. Your devices are kept and come back when you turn this off."}
+            </p>
+          </div>
+          <Switch
+            checked={settings.demoMode || demoLocked}
+            label="Demo Mode"
+            accentCss={accentCss}
+            isLight={isLight}
+            disabled={demoLocked}
+            onChange={(next) => onUpdateSettings({ demoMode: next })}
+          />
         </div>
       </div>
 

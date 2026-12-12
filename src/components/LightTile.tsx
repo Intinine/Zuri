@@ -36,7 +36,7 @@ export const LightTile: React.FC<LightTileProps> = ({
       : "Off";
 
   const tileTransition =
-    "background-color var(--tile-transition-duration) var(--tile-transition-easing), border-color var(--tile-transition-duration) var(--tile-transition-easing), box-shadow var(--tile-transition-duration) var(--tile-transition-easing), opacity var(--tile-transition-duration) var(--tile-transition-easing)";
+    "background-color var(--tile-transition-duration) var(--tile-transition-easing), border-color var(--tile-transition-duration) var(--tile-transition-easing), box-shadow var(--tile-transition-duration) var(--tile-transition-easing), opacity var(--tile-transition-duration) var(--tile-transition-easing), outline-color var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-spring)";
 
   const mergedGradientBg = [
     `linear-gradient(to right, ${rgbToCss(tileColor, 0.14)} 0%, ${rgbToCss(tileColor, 0.14)} max(0px, calc(var(--tile-fill-pct) - var(--tile-fade-width))), ${rgbToCss(tileColor, 0)} var(--tile-fill-pct))`,
@@ -77,7 +77,7 @@ export const LightTile: React.FC<LightTileProps> = ({
         boxShadow: tileShadow,
         transition: tileTransition,
       }}
-      className="group relative w-full overflow-hidden flex items-center text-left cursor-pointer select-none focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
+      className="group relative w-full overflow-hidden flex items-center text-left cursor-pointer select-none active:scale-[0.975] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
     >
       {/* Merged left-to-right icon glow (28% -> 0% at 70%) + soft-feathered brightness fill (28px mask) */}
       <div
@@ -126,9 +126,9 @@ export const LightTile: React.FC<LightTileProps> = ({
             ? `0 0 var(--tile-icon-glow-blur) ${rgbToCss(iconColor, 0.40)}`
             : "none",
           transition:
-            "background-color var(--tile-transition-duration) var(--tile-transition-easing), color var(--tile-transition-duration) var(--tile-transition-easing), box-shadow var(--tile-transition-duration) var(--tile-transition-easing), transform 150ms ease",
+            "background-color var(--tile-transition-duration) var(--tile-transition-easing), color var(--tile-transition-duration) var(--tile-transition-easing), box-shadow var(--tile-transition-duration) var(--tile-transition-easing), transform var(--dur-slow) var(--ease-spring)",
         }}
-        className="relative z-10 shrink-0 rounded-full flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-color)]"
+        className="relative z-10 shrink-0 rounded-full flex items-center justify-center cursor-pointer hover:scale-110 active:scale-90 motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-color)]"
       >
         <Icon name={light.iconType} className="w-[18px] h-[18px]" />
       </button>

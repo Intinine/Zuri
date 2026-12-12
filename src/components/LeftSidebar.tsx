@@ -60,14 +60,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <div className="relative w-[50%] min-w-[295px] max-w-[660px] h-full flex flex-col">
       <h1
-        className={`text-[clamp(22px,2.7vw,32px)] font-semibold leading-none tracking-[-0.02em] mb-3 ${
+        className={`text-[clamp(22px,2.7vw,32px)] font-semibold leading-none tracking-[-0.02em] mb-5 ${
           isLight ? "text-[#141418]" : "text-white"
         }`}
       >
-        Limelight
+        Zuri
       </h1>
 
-      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll px-1">
+      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll px-1.5 pt-1">
         {lights.length === 0 && rooms.length === 0 ? (
           <div
             style={{ paddingBottom: "var(--dock-clearance)" }}
@@ -111,7 +111,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <div key={roomName}>
                   {idx > 0 && (
                     <div
-                      className={`h-[1px] w-full mt-2.5 mb-2.5 ${
+                      className={`h-[1px] w-full mt-[calc(var(--space-group)/2)] mb-[var(--space-group)] ${
                         isLight ? "bg-black/[0.11]" : "bg-white/[0.14]"
                       }`}
                     />
@@ -149,7 +149,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     </div>
                   ) : (
                     <>
-                      <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center justify-between gap-2 mb-3">
                         <button
                           type="button"
                           aria-expanded={!isCollapsed}
@@ -158,7 +158,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer group"
                         >
                           <span
-                            className={`transition-transform duration-200 motion-reduce:transition-none ${
+                            className={`transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
                               isCollapsed ? "-rotate-90" : "rotate-0"
                             } ${isLight ? "text-[#141418]/75" : "text-white/80"}`}
                           >
@@ -202,7 +202,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                   ? { backgroundColor: rgbToCss(settings.accentColor, 0.50) }
                                   : undefined
                             }
-                            className={`relative w-[36px] h-[20px] rounded-full transition-colors duration-200 motion-reduce:transition-none cursor-pointer ${
+                            className={`press relative w-[40px] h-[22px] rounded-full cursor-pointer ${
                               allOn || someOn
                                 ? ""
                                 : isLight
@@ -211,11 +211,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             }`}
                           >
                             {someOn ? (
-                              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[10px] h-[2.5px] rounded-full bg-white shadow-xs" />
+                              <span className="animate-pop absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[11px] h-[2.5px] rounded-full bg-white shadow-xs" />
                             ) : (
                               <span
-                                className={`absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-full bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                                  allOn ? "translate-x-[16px]" : "translate-x-0"
+                                className={`absolute top-[3px] left-[3px] w-[16px] h-[16px] rounded-full bg-white shadow-xs transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
+                                  allOn ? "translate-x-[18px]" : "translate-x-0"
                                 }`}
                               />
                             )}
@@ -224,14 +224,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       </div>
 
                       {!isCollapsed && (
-                        <div className="grid grid-cols-2 gap-2.5 mb-2.5">
+                        <div className="grid grid-cols-2 gap-3 mb-1">
                           {roomLights.map((light, tileIdx) => {
                             const isLoneLast =
                               roomLights.length % 2 === 1 && tileIdx === roomLights.length - 1;
                             return (
                               <div
                                 key={light.ipAddress}
-                                className={isLoneLast ? "col-span-2" : undefined}
+                                style={{ "--i": tileIdx } as React.CSSProperties}
+                                className={`animate-rise ${isLoneLast ? "col-span-2" : ""}`}
                               >
                                 <LightTile
                                   light={light}

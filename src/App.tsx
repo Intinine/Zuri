@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AutomationsPane } from "./components/AutomationsPane";
+import { CastPane } from "./components/CastPane";
+import { FansPane } from "./components/FansPane";
 import { DiscoverPane } from "./components/DiscoverPane";
 import { LeftSidebar } from "./components/LeftSidebar";
 import { LightDetailPane } from "./components/LightDetailPane";
@@ -53,7 +55,7 @@ export const App: React.FC = () => {
   if (!snapshot) {
     return (
       <div className="w-full h-full rounded-[8px] bg-[#0c0d12]/80 flex items-center justify-center text-white/70 text-sm">
-        Loading Limelight...
+        Loading Zuri…
       </div>
     );
   }
@@ -183,7 +185,7 @@ export const App: React.FC = () => {
       />
 
       {/* Compact responsive 2-column content area */}
-      <div className="relative z-10 flex-1 min-h-0 px-[clamp(14px,2vw,24px)] pb-[clamp(12px,1.8vh,20px)] pt-0.5 flex">
+      <div className="relative z-10 flex-1 min-h-0 px-[var(--space-pane-x)] pb-[var(--space-pane-bottom)] pt-1.5 flex">
         <LeftSidebar
           lights={lights}
           selectedIp={selectedLight?.ipAddress ?? null}
@@ -197,7 +199,7 @@ export const App: React.FC = () => {
 
         {/* Vertical divider */}
         <div
-          className={`w-[1px] shrink-0 mx-[clamp(10px,1.4vw,18px)] my-1.5 ${
+          className={`w-[1px] shrink-0 mx-[clamp(16px,2vw,28px)] my-2 ${
             isLight ? "bg-black/[0.11]" : "bg-white/[0.14]"
           }`}
         />
@@ -226,7 +228,22 @@ export const App: React.FC = () => {
               onOpenLightSettings={() => setLightSettingsOpen(true)}
             />
           )}
+          {activeTab === "fans" && (
+            <FansPane
+              fans={snapshot.fans}
+              settings={settings}
+              onCommand={(id, command) => api.fanCommand(id, command).then(setSnapshot)}
+            />
+          )}
           {activeTab === "automations" && <AutomationsPane settings={settings} />}
+          {activeTab === "cast" && (
+            <CastPane
+              cast={snapshot.cast}
+              settings={settings}
+              onSearch={() => void api.castSearch().then(setSnapshot)}
+              onToggle={(id) => void api.castToggle(id).then(setSnapshot).catch(console.error)}
+            />
+          )}
           {activeTab === "discover" && (
             <DiscoverPane
               isScanning={isScanning}
@@ -241,6 +258,7 @@ export const App: React.FC = () => {
           {activeTab === "settings" && (
             <SettingsPane
               settings={settings}
+              demoLocked={snapshot.demoLocked}
               onUpdateSettings={handleUpdateSettings}
               onAddRoom={(name) => void api.addRoom(name).then(setSnapshot)}
               onRemoveRoom={(name) => void api.removeRoom(name).then(setSnapshot)}

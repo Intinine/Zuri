@@ -1,3 +1,4 @@
+use limelight_cast::CastDevice;
 use limelight_core::{
     ALL_SCENES, AppSettings, LightIconKind, LightMode, Rgb, SmartLight, ThemeMode,
 };
@@ -94,6 +95,7 @@ pub struct SettingsDto {
     pub accent_tint_enabled: bool,
     pub rooms: Vec<String>,
     pub custom_presets: Vec<RgbDto>,
+    pub demo_mode: bool,
 }
 
 impl From<&AppSettings> for SettingsDto {
@@ -106,6 +108,7 @@ impl From<&AppSettings> for SettingsDto {
             accent_tint_enabled: s.accent_tint_enabled,
             rooms: s.rooms.clone(),
             custom_presets: s.custom_presets.iter().copied().map(RgbDto::from).collect(),
+            demo_mode: s.demo_mode,
         }
     }
 }
@@ -118,6 +121,7 @@ pub struct SettingsPatch {
     pub window_opacity: Option<f64>,
     pub accent_color: Option<RgbDto>,
     pub accent_tint_enabled: Option<bool>,
+    pub demo_mode: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -148,8 +152,50 @@ pub struct AppSnapshot {
     pub is_refreshing: bool,
     pub status_message: Option<String>,
     pub demo_mode: bool,
+    /// Demo was forced with `--demo`; the settings switch cannot turn it off.
+    pub demo_locked: bool,
     pub scenes: Vec<SceneDto>,
     pub icon_kinds: Vec<IconMetaDto>,
+    pub cast: CastDto,
+    pub fans: FansDto,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FansDto {
+    pub fans: Vec<limelight_atomberg::Fan>,
+    /// Set when the app can't listen for fans (port in use, blocked).
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CastDeviceDto {
+    pub id: String,
+    pub name: String,
+    pub model: String,
+    pub ip: String,
+}
+
+impl From<&CastDevice> for CastDeviceDto {
+    fn from(d: &CastDevice) -> Self {
+        Self {
+            id: d.id.clone(),
+            name: d.name.clone(),
+            model: d.model.clone(),
+            ip: d.ip.to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CastDto {
+    pub devices: Vec<CastDeviceDto>,
+    pub active_id: Option<String>,
+    pub connecting_id: Option<String>,
+    pub is_searching: bool,
+    pub message: Option<String>,
 }
 
 pub fn all_scenes_dto() -> Vec<SceneDto> {

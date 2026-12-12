@@ -121,11 +121,8 @@ impl Storage {
                 source,
             })?;
 
-        // Rename atomically; on Windows replace if destination already exists.
-        #[cfg(windows)]
-        if path.exists() {
-            let _ = tokio::fs::remove_file(path).await;
-        }
+        // `rename` replaces the destination atomically on every platform (MoveFileEx with
+        // MOVEFILE_REPLACE_EXISTING on Windows), so the old file survives a crash mid-save.
         tokio::fs::rename(&tmp, path)
             .await
             .map_err(|source| StorageError::Io {

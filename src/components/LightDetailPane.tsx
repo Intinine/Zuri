@@ -183,7 +183,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
   }`;
 
   return (
-    <div className="relative h-full flex flex-col gap-2.5 overflow-y-auto limelight-scroll p-1">
+    <div className="relative h-full flex flex-col gap-[var(--space-stack)] overflow-y-auto limelight-scroll p-1 pr-1.5">
       {/* Top Header: Power button + Light Name + Kebab (⋯) flyout */}
       <div className="flex items-center justify-between gap-3 shrink-0 pt-1 pl-1">
         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -196,7 +196,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                 ? `0 0 0 5px ${rgbToCss(light.activeColor, isLight ? 0.28 : 0.22)}`
                 : "none",
             }}
-            className={`relative w-[44px] h-[44px] shrink-0 rounded-full border flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.06] active:scale-[0.92] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer ${
+            className={`relative w-[44px] h-[44px] shrink-0 rounded-full border flex items-center justify-center transition-[transform,background-color,border-color,box-shadow,color] duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] motion-reduce:transform-none cursor-pointer ${
               light.isOn
                 ? isLight
                   ? "bg-[#141418] text-white border-black/20"
@@ -394,7 +394,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
       {/* Compact Device Info Drawer (toggled from kebab flyout) */}
       {infoOpen && (
         <div
-          className={`rounded-2xl border px-3.5 py-2.5 shrink-0 flex flex-col gap-1.5 ${cardSurface}`}
+          className={`rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 flex flex-col gap-1.5 ${cardSurface}`}
         >
           <div className="flex items-center justify-between">
             <span className={`text-[12.5px] font-semibold ${primaryText}`}>Device Info</span>
@@ -418,7 +418,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
       )}
 
       {/* Brightness Card */}
-      <div className={`rounded-2xl border px-3.5 py-2.5 shrink-0 ${cardSurface}`}>
+      <div className={`rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 ${cardSurface}`}>
         <div className="flex items-center justify-between mb-1.5">
           <span className={`text-[14px] font-semibold ${primaryText}`}>Brightness</span>
           <span
@@ -445,7 +445,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
 
       {/* Temperature Card (hidden for color-only lights) */}
       {supportsWhite && (
-        <div className={`rounded-2xl border px-3.5 py-2.5 shrink-0 ${cardSurface}`}>
+        <div className={`rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 ${cardSurface}`}>
           <div className="flex items-center justify-between mb-1.5 gap-2">
             <span className={`text-[14px] font-semibold ${primaryText}`}>Temperature</span>
             <span
@@ -492,7 +492,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
 
       {/* Presets Card + Color Wheel Picker */}
       <div
-        className={`relative rounded-2xl border px-3.5 py-2.5 shrink-0 flex flex-col gap-3 ${cardSurface}`}
+        className={`relative rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 flex flex-col gap-3 ${cardSurface}`}
       >
         <div className="flex items-center justify-between gap-2 shrink-0">
           <span className={`text-[14px] font-semibold ${primaryText}`}>Presets</span>
@@ -507,7 +507,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
             <span className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>
               Whites
             </span>
-            <div className="flex flex-wrap gap-2.5 items-start">
+            <div className="flex flex-wrap gap-3 items-start">
               {WHITE_PRESETS.map((preset) => {
                 const isActive = matchedWhite?.kelvin === preset.kelvin;
                 return (
@@ -524,7 +524,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                         borderRadius: "var(--swatch-radius)",
                         backgroundColor: rgbToCss(preset.rgb, 1),
                       }}
-                      className={`relative shrink-0 transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-[1.04] active:scale-[0.95] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer shadow-xs ${
+                      className={`relative shrink-0 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] active:duration-[var(--dur-fast)] motion-reduce:transform-none cursor-pointer shadow-xs ${
                         isActive
                           ? `ring-2 ring-[var(--accent-color)] ring-offset-2 ${ringOffsetClass}`
                           : isLight
@@ -549,7 +549,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
               <span className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>
                 Colors
               </span>
-              <div className="flex flex-wrap gap-2 items-center">
+              <div className="flex flex-wrap gap-2.5 items-center">
                 {FIXED_PRESETS.map((preset) => {
                   const hex = rgbToHex(preset.rgb);
                   const isActive = matchedFixed?.name === preset.name;
@@ -568,7 +568,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                         borderRadius: "var(--swatch-radius)",
                         backgroundColor: rgbToCss(preset.rgb, 1),
                       }}
-                      className={`relative shrink-0 transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-[1.04] active:scale-[0.95] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer shadow-xs ${
+                      className={`relative shrink-0 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] active:duration-[var(--dur-fast)] motion-reduce:transform-none cursor-pointer shadow-xs ${
                         isActive
                           ? `ring-2 ring-[var(--accent-color)] ring-offset-2 ${ringOffsetClass}`
                           : isLight
@@ -586,7 +586,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
               <span className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>
                 Saved
               </span>
-              <div className="flex flex-wrap gap-2 items-center">
+              <div className="flex flex-wrap gap-2.5 items-center">
                 {savedPresets.map((rgb) => {
                   const hex = rgbToHex(rgb);
                   const isActive = matchedSaved !== undefined && rgbEqual(matchedSaved, rgb);
@@ -627,7 +627,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                         borderRadius: "var(--swatch-radius)",
                         backgroundColor: rgbToCss(rgb, 1),
                       }}
-                      className={`relative shrink-0 transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-[1.04] active:scale-[0.95] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer shadow-xs ${
+                      className={`relative shrink-0 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] active:duration-[var(--dur-fast)] motion-reduce:transform-none cursor-pointer shadow-xs ${
                         isActive
                           ? `ring-2 ring-[var(--accent-color)] ring-offset-2 ${ringOffsetClass}`
                           : isLight
@@ -651,7 +651,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                     background:
                       "conic-gradient(from 0deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30)",
                   }}
-                  className={`relative shrink-0 border-2 border-white/40 flex items-center justify-center transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-[1.04] active:scale-[0.95] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer shadow-xs ${
+                  className={`relative shrink-0 border-2 border-white/40 flex items-center justify-center transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] active:duration-[var(--dur-fast)] motion-reduce:transform-none cursor-pointer shadow-xs ${
                     pickerOpen
                       ? `ring-2 ring-[var(--accent-color)] ring-offset-2 ${ringOffsetClass}`
                       : ""

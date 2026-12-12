@@ -1,0 +1,12 @@
+[package]
+name = "limelight-atomberg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Local (LAN, no cloud) control of Atomberg smart fans"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+socket2.workspace = true
+tracing.workspace = true
