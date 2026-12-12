@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/limelight-core",
+    "crates/limelight-platform",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+license = "MIT"
+authors = ["Limelight Contributors"]
+description = "Cross-platform universal smart lighting controller built with Tauri, React, Tailwind CSS, and Rust"
+
+[workspace.dependencies]
+limelight-core = { path = "crates/limelight-core" }
+limelight-platform = { path = "crates/limelight-platform" }
+
+tokio = { version = "1.54", features = ["rt-multi-thread", "sync", "time", "macros", "net", "fs", "io-util"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+if-addrs = "0.16"
+socket2 = "0.6"
+thiserror = "2.0"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+directories = "6.0"
+notify-rust = "4.19"
+raw-window-handle = "0.6"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2

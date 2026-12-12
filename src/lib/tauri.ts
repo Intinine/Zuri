@@ -1,0 +1,50 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { AppSnapshot, SettingsPatch } from "../types";
+
+export const api = {
+  getSnapshot: () => invoke<AppSnapshot>("get_snapshot"),
+  selectLight: (ip: string) => invoke<AppSnapshot>("select_light", { ip }),
+  toggleLight: (ip: string, selectOnly: boolean) =>
+    invoke<AppSnapshot>("toggle_light", { ip, selectOnly }),
+  setLightPower: (ip: string, isOn: boolean) =>
+    invoke<AppSnapshot>("set_light_power", { ip, isOn }),
+  setLightBrightness: (ip: string, brightness: number) =>
+    invoke<AppSnapshot>("set_light_brightness", { ip, brightness }),
+  setLightTemperature: (ip: string, kelvin: number) =>
+    invoke<AppSnapshot>("set_light_temperature", { ip, kelvin }),
+  setLightRgb: (ip: string, r: number, g: number, b: number) =>
+    invoke<AppSnapshot>("set_light_rgb", { ip, r, g, b }),
+  setLightScene: (ip: string, sceneId: number) =>
+    invoke<AppSnapshot>("set_light_scene", { ip, sceneId }),
+  updateLightSettings: (
+    ip: string,
+    customName: string,
+    room: string,
+    iconType: string
+  ) =>
+    invoke<AppSnapshot>("update_light_settings", {
+      ip,
+      customName,
+      room,
+      iconType,
+    }),
+  removeLight: (ip: string) => invoke<AppSnapshot>("remove_light", { ip }),
+  pulseLight: (ip: string) => invoke<void>("pulse_light", { ip }),
+  rebootLight: (ip: string) => invoke<void>("reboot_light", { ip }),
+  scanNetwork: () => invoke<AppSnapshot>("scan_network"),
+  refreshAll: () => invoke<AppSnapshot>("refresh_all"),
+  addLightByIp: (ip: string) => invoke<AppSnapshot>("add_light_by_ip", { ip }),
+  updateSettings: (patch: SettingsPatch) =>
+    invoke<AppSnapshot>("update_settings", { patch }),
+  addRoom: (name: string) => invoke<AppSnapshot>("add_room", { name }),
+  removeRoom: (name: string) => invoke<AppSnapshot>("remove_room", { name }),
+  savePresetColor: (r: number, g: number, b: number) =>
+    invoke<AppSnapshot>("save_preset_color", { r, g, b }),
+  minimizeWindow: () => invoke<void>("minimize_window"),
+  toggleMaximizeWindow: () => invoke<boolean>("toggle_maximize_window"),
+  isWindowMaximized: () => invoke<boolean>("is_window_maximized"),
+  closeWindow: () => invoke<void>("close_window"),
+  onStateChange: (cb: (snapshot: AppSnapshot) => void): Promise<UnlistenFn> =>
+    listen<AppSnapshot>("limelight://state", (event) => cb(event.payload)),
+};

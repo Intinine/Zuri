@@ -1,50 +1,51 @@
-# Limelight — Universal Smart Lighting Studio for Windows
+# Limelight — Cross-Platform Smart Lighting Studio (Tauri + Rust)
 
-**Limelight** is a modern, native Windows 11 desktop application designed to discover, control, and harmonize smart lighting across multiple protocols without requiring cloud connections, subscription keys, or proprietary hardware hubs.
+**Limelight** is a cross-platform desktop application built with **Tauri v2**, **React**, **TypeScript**, **Tailwind CSS**, and **Rust** (`tokio`) to discover, control, and harmonize smart lighting across local LAN protocols with zero cloud accounts or subscription keys.
 
-Built with **WinUI 3**, **Windows App SDK**, and native **Mica transparency**.
+---
+
+## Architecture
+
+| Component | Purpose |
+|---|---|
+| [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend preserving Limelight's translucent Acrylic UI: room-grouped device tiles with short-click toggle & long-press inspect, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
+| [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray, minimize-to-tray behavior, periodic refresh loop, and live Acrylic backdrop updates. |
+| [`crates/limelight-core`](crates/limelight-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
+| [`crates/limelight-platform`](crates/limelight-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |
 
 ---
 
 ## Supported Smart Lighting Standards
 
-Limelight uses a modular, provider-based architecture ([`UniversalLightService.cs`](file:///c:/Users/ankus/Downloads/lightcontrol/Services/UniversalLightService.cs)) that communicates directly with smart lights over your local Wi-Fi:
-
-1. **WiZ Connected** (`WizProvider.cs`)
-   - Direct local UDP on port `38899`.
-   - Supports all WiZ bulbs, Philips Smart LED with WiZ Connected, downlights, and lightstrips.
-   - Complete 33 WiZ factory scenes catalog with dynamic animation speed.
-2. **Yeelight / Xiaomi** (`YeelightProvider.cs`)
-   - SSDP discovery on multicast `239.255.255.250:1982` + TCP JSON-RPC on port `55443`.
-   - Smooth dimming, RGB color flows, and Kelvin temperature (1700K–6500K).
-3. **LIFX** (`LifxProvider.cs`)
-   - Direct binary UDP protocol on port `56700`.
-   - High-precision HSBK color space control and sub-millisecond local latency.
-4. **WLED** (`WledProvider.cs`)
-   - Direct local HTTP JSON API on port `80`.
-   - Addressable LED strip control (NeoPixel, WS2812b, SK6812) with custom RGB segments and 100+ effects.
-5. **Philips Hue** (`HueProvider.cs`)
-   - Local LAN bridge detection via N-UPnP / SSDP.
+1. **WiZ Connected** — Local UDP (`38899`) discovery & JSON-RPC (`getPilot`, `getSystemConfig`, `setPilot`, 33 factory scenes, `pulse`, `reboot`).
+2. **Yeelight / Xiaomi** — SSDP multicast (`239.255.255.250:1982`) + TCP JSON-RPC (`55443`).
+3. **LIFX** — Local binary UDP protocol (`56700`) with HSBK color control.
+4. **WLED** — Local HTTP JSON API (`/json`, `/json/state`).
+5. **Philips Hue** — Local bridge discovery via N-UPnP + `/api/config`.
 
 ---
 
-## Features
+## Build, Test & Demo Mode
 
-- **Multi-Protocol Discovery**: Discover all lights across all protocols with a single scan.
-- **Direct Connect by IP**: Automatically probes and identifies the light's protocol when adding manually by IP.
-- **Protocol Tag Badges**: Visual badges (`[WiZ]`, `[Yeelight]`, `[LIFX]`, `[WLED]`, `[Hue]`) for every device.
-- **Master Controls**: Turn all lights on or off simultaneously, or apply global room dimming.
-- **Color Spectrum Studio**: Interactive WinUI 3 `ColorPicker` with hex input, RGB channels, and curated vibrant palette presets.
-- **White & Ambiance**: 2000K–6500K Kelvin gradient slider with 6 one-click standard presets (*Candle*, *Warm White*, *Soft White*, *Neutral*, *Daylight*, *Cool*).
-- **Scenes & Effects**: Factory dynamic scenes with animation speed sliders.
-- **Device Diagnostics**: Hardware module ID, MAC address, firmware version, RSSI Wi-Fi signal, "Identify" pulse, and restart tool.
-- **Mica Transparency & Fluent Titlebar**: Native Windows 11 Fluent design with window caption button blending.
+```sh
+# Install frontend dependencies
+npm install
 
----
+# Build & typecheck frontend
+npm run build
 
-## Quick Launch
+# Run all Rust unit tests across the workspace
+cargo test --workspace
 
-Double-click `run.bat` in the repository folder:
-```cmd
-run.bat
+# Run Clippy checks across all crates
+cargo clippy --workspace --all-targets -- -D warnings
+
+# Launch Tauri app in hot-reload dev mode
+npm run tauri:dev
+
+# Launch offline with synthetic demo devices (uses bundled dist/)
+cargo run -p limelight-tauri -- --demo
+
+# Build production installer / executable
+npm run tauri:build
 ```

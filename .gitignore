@@ -1,58 +1,24 @@
-## .NET / Visual Studio
-[Bb]in/
-[Oo]bj/
-[Dd]ebug/
-[Rr]elease/
-.vs/
-*.user
-*.suo
-*.userosscache
-*.sln.docstates
-artifacts/
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
 
-# Build logs
-[Ll]og/
-[Ll]ogs/
+# Frontend / Node
+node_modules/
+dist/
+
+# Tauri generated schemas
+/src-tauri/gen/
+
+# Logs & temporary captures
 *.log
-*.binlog
+/logs/
+demo_shot.png
 
-# Test results
-[Tt]est[Rr]esult*/
-*.trx
-*.coverage
-*.coveragexml
-
-# NuGet
-*.nupkg
-*.snupkg
-*.nuget.props
-*.nuget.targets
-project.lock.json
-
-# MSIX packaging output
-AppPackages/
-BundleArtifacts/
-*.msix
-*.msixupload
-*.appx
-*.appxbundle
-*.appxupload
-
-# Publish output
-publish/
-*.pubxml
-PublishScripts/
-
-# Code analysis and tooling
-_ReSharper*/
-*.DotSettings.user
-*.dotCover
+# IDE
 .idea/
+.vscode/
+*.swp
 
-# Generated files
-Generated\ Files/
-*_wpftmp.csproj
-
-# Installer output
+# Legacy packaging artifacts
 installer/
-

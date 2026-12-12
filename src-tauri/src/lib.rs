@@ -1,0 +1,898 @@
+mod demo;
+mod dto;
+
+use crate::dto::{
+    AppSnapshot, LightDto, SettingsDto, SettingsPatch, all_icons_dto, all_scenes_dto,
+};
+use limelight_core::{
+    AppSettings, Command, DeviceTarget, Event, LightEngine, LightIconKind, LightMode, Rgb,
+    SavedDeviceRecord, SmartLight, Storage, ThemeMode, UniversalLightService, WizScene,
+};
+use limelight_platform::{
+    AppPaths, NativeNotifier, NativeWindowEffects, Notifier, OsAppPaths, WindowEffects,
+};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
+
+const STATE_EVENT: &str = "limelight://state";
+const TRAY_ID: &str = "limelight-tray";
+
+struct AppState {
+    demo_mode: bool,
+    lights: Vec<SmartLight>,
+    settings: AppSettings,
+    selected_ip: Option<String>,
+    is_scanning: bool,
+    status_message: Option<String>,
+    engine: LightEngine,
+    window_effects: NativeWindowEffects,
+    notifier: NativeNotifier,
+}
+
+impl AppState {
+    fn snapshot(&self) -> AppSnapshot {
+        AppSnapshot {
+            lights: self.lights.iter().map(LightDto::from).collect(),
+            settings: SettingsDto::from(&self.settings),
+            selected_ip: self.selected_ip.clone(),
+            is_scanning: self.is_scanning,
+            status_message: self.status_message.clone(),
+            demo_mode: self.demo_mode,
+            scenes: all_scenes_dto(),
+            icon_kinds: all_icons_dto(),
+        }
+    }
+
+    fn save_devices(&self) {
+        if self.demo_mode {
+            return;
+        }
+        let records: Vec<SavedDeviceRecord> =
+            self.lights.iter().map(SavedDeviceRecord::from).collect();
+        self.engine.send(Command::SaveDevices(records));
+    }
+
+    fn save_settings(&self) {
+        if !self.demo_mode {
+            self.engine.send(Command::SaveSettings(self.settings.clone()));
+        }
+    }
+
+    fn target_for(light: &SmartLight) -> DeviceTarget {
+        DeviceTarget {
+            protocol: light.protocol,
+            ip_address: light.ip_address.clone(),
+        }
+    }
+
+    fn apply_acrylic(&self, window: &WebviewWindow) {
+        let dark_mode = self.settings.theme_mode != ThemeMode::Light;
+        let base: (u8, u8, u8) = if dark_mode { (12, 13, 18) } else { (242, 244, 249) };
+        let tint_rgb = if self.settings.accent_tint_enabled {
+            let k = if dark_mode { 0.12_f32 } else { 0.14_f32 };
+            let a = self.settings.accent_color;
+            (
+                (f32::from(base.0) + (f32::from(a.r) - f32::from(base.0)) * k).round() as u8,
+                (f32::from(base.1) + (f32::from(a.g) - f32::from(base.1)) * k).round() as u8,
+                (f32::from(base.2) + (f32::from(a.b) - f32::from(base.2)) * k).round() as u8,
+            )
+        } else {
+            base
+        };
+        self.window_effects.apply_acrylic(
+            window,
+            self.settings.transparency_enabled,
+            self.settings.window_opacity as f32,
+            tint_rgb,
+            dark_mode,
+        );
+    }
+
+    fn tray_tooltip(&self) -> String {
+        let total = self.lights.len();
+        if total == 0 {
+            "Limelight — No lights connected".to_owned()
+        } else {
+            let active = self.lights.iter().filter(|l| l.is_on).count();
+            format!("Limelight — {active}/{total} active")
+        }
+    }
+}
+
+struct SharedState(Arc<Mutex<AppState>>);
+
+fn emit_snapshot(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
+    let (snapshot, tooltip) = {
+        let guard = state.lock().expect("app state lock poisoned");
+        (guard.snapshot(), guard.tray_tooltip())
+    };
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+    let _ = app.emit(STATE_EVENT, snapshot);
+}
+
+fn find_light_mut<'a>(lights: &'a mut [SmartLight], ip: &str) -> Result<&'a mut SmartLight, String> {
+    lights
+        .iter_mut()
+        .find(|l| l.ip_address == ip)
+        .ok_or_else(|| format!("Light not found for IP {ip}"))
+}
+
+#[tauri::command]
+fn get_snapshot(state: State<'_, SharedState>) -> AppSnapshot {
+    let guard = state.0.lock().expect("app state lock poisoned");
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn select_light(ip: String, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    guard.selected_ip = Some(ip);
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn toggle_light(
+    ip: String,
+    select_only: bool,
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    let snapshot = {
+        let mut guard = state.0.lock().expect("app state lock poisoned");
+        let demo = guard.demo_mode;
+        let cmd = {
+            let light = find_light_mut(&mut guard.lights, &ip)?;
+            if !select_only {
+                light.is_on = !light.is_on;
+                let target = AppState::target_for(light);
+                Some(Command::SetPower {
+                    target,
+                    is_on: light.is_on,
+                })
+            } else {
+                None
+            }
+        };
+        if let Some(c) = cmd
+            && !demo
+        {
+            guard.engine.send(c);
+        }
+        guard.selected_ip = Some(ip);
+        guard.snapshot()
+    };
+    emit_snapshot(&app, &state.0);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn set_light_power(
+    ip: String,
+    is_on: bool,
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    let snapshot = {
+        let mut guard = state.0.lock().expect("app state lock poisoned");
+        let demo = guard.demo_mode;
+        let target = {
+            let light = find_light_mut(&mut guard.lights, &ip)?;
+            light.is_on = is_on;
+            AppState::target_for(light)
+        };
+        if !demo {
+            guard.engine.send(Command::SetPower { target, is_on });
+        }
+        guard.snapshot()
+    };
+    emit_snapshot(&app, &state.0);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn set_light_brightness(
+    ip: String,
+    brightness: u8,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let demo = guard.demo_mode;
+    let clamped = brightness.clamp(1, 100);
+    let target = {
+        let light = find_light_mut(&mut guard.lights, &ip)?;
+        light.brightness = clamped;
+        AppState::target_for(light)
+    };
+    if !demo {
+        guard.engine.send(Command::SetBrightness {
+            target,
+            brightness: clamped,
+        });
+    }
+    Ok(guard.snapshot())
+}
+
+#[tauri::command]
+fn set_light_temperature(
+    ip: String,
+    kelvin: u16,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let demo = guard.demo_mode;
+    let clamped = kelvin.clamp(2000, 6500);
+    let target = {
+        let light = find_light_mut(&mut guard.lights, &ip)?;
+        light.color_temperature = clamped;
+        light.current_mode = LightMode::Temperature;
+        light.is_on = true;
+        AppState::target_for(light)
+    };
+    if !demo {
+        guard.engine.send(Command::SetColorTemperature {
+            target,
+            kelvin: clamped,
+        });
+    }
+    Ok(guard.snapshot())
+}
+
+#[tauri::command]
+fn set_light_rgb(
+    ip: String,
+    r: u8,
+    g: u8,
+    b: u8,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let demo = guard.demo_mode;
+    let rgb = Rgb::new(r, g, b);
+    let target = {
+        let light = find_light_mut(&mut guard.lights, &ip)?;
+        light.color = rgb;
+        light.current_mode = LightMode::Color;
+        light.is_on = true;
+        AppState::target_for(light)
+    };
+    if !demo {
+        guard.engine.send(Command::SetRgb { target, rgb });
+    }
+    Ok(guard.snapshot())
+}
+
+#[tauri::command]
+fn set_light_scene(
+    ip: String,
+    scene_id: u16,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let demo = guard.demo_mode;
+    let scene_color = WizScene::find(scene_id).map(|s| s.color);
+    let (target, speed) = {
+        let light = find_light_mut(&mut guard.lights, &ip)?;
+        light.current_scene_id = scene_id;
+        light.current_mode = LightMode::Scene;
+        if let Some(col) = scene_color {
+            light.color = col;
+        }
+        light.is_on = true;
+        (AppState::target_for(light), light.speed)
+    };
+    if !demo {
+        guard.engine.send(Command::SetScene {
+            target,
+            scene_id,
+            speed: Some(speed),
+        });
+    }
+    Ok(guard.snapshot())
+}
+
+#[tauri::command]
+fn update_light_settings(
+    ip: String,
+    custom_name: String,
+    room: String,
+    icon_type: LightIconKind,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    {
+        let light = find_light_mut(&mut guard.lights, &ip)?;
+        light.custom_name = custom_name.trim().to_owned();
+        let trimmed_room = room.trim();
+        light.room = if trimmed_room.is_empty() {
+            "Bedroom".to_owned()
+        } else {
+            trimmed_room.to_owned()
+        };
+        light.icon_type = icon_type;
+    }
+    guard.save_devices();
+    Ok(guard.snapshot())
+}
+
+#[tauri::command]
+fn remove_light(ip: String, app: AppHandle, state: State<'_, SharedState>) -> AppSnapshot {
+    let snapshot = {
+        let mut guard = state.0.lock().expect("app state lock poisoned");
+        guard.lights.retain(|l| l.ip_address != ip);
+        if guard.selected_ip.as_deref() == Some(&ip) {
+            guard.selected_ip = guard.lights.first().map(|l| l.ip_address.clone());
+        }
+        guard.save_devices();
+        guard.snapshot()
+    };
+    emit_snapshot(&app, &state.0);
+    snapshot
+}
+
+#[tauri::command]
+fn pulse_light(ip: String, state: State<'_, SharedState>) -> Result<(), String> {
+    let guard = state.0.lock().expect("app state lock poisoned");
+    if guard.demo_mode {
+        return Ok(());
+    }
+    let light = guard
+        .lights
+        .iter()
+        .find(|l| l.ip_address == ip)
+        .ok_or_else(|| format!("Light not found for IP {ip}"))?;
+    guard
+        .engine
+        .send(Command::PulseLight(AppState::target_for(light)));
+    Ok(())
+}
+
+#[tauri::command]
+fn reboot_light(ip: String, state: State<'_, SharedState>) -> Result<(), String> {
+    let guard = state.0.lock().expect("app state lock poisoned");
+    if guard.demo_mode {
+        return Ok(());
+    }
+    let light = guard
+        .lights
+        .iter()
+        .find(|l| l.ip_address == ip)
+        .ok_or_else(|| format!("Light not found for IP {ip}"))?;
+    guard
+        .engine
+        .send(Command::RebootLight(AppState::target_for(light)));
+    Ok(())
+}
+
+#[tauri::command]
+fn scan_network(state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    if guard.demo_mode {
+        guard.is_scanning = false;
+        guard.status_message = Some("Demo mode: showing sample devices".to_owned());
+    } else {
+        guard.is_scanning = true;
+        guard.status_message = Some("Scanning local network...".to_owned());
+        guard.engine.send(Command::ScanNetwork);
+    }
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn refresh_all(state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    if !guard.demo_mode {
+        let targets = guard.lights.iter().map(AppState::target_for).collect();
+        guard.engine.send(Command::RefreshAll(targets));
+    }
+    guard.status_message = Some("Refreshing devices...".to_owned());
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn add_light_by_ip(ip: String, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let trimmed = ip.trim().to_owned();
+    if !trimmed.is_empty() {
+        if !guard.demo_mode {
+            guard.engine.send(Command::AddLightByIp(trimmed.clone()));
+        }
+        guard.status_message = Some(format!("Probing {trimmed}..."));
+    }
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn update_settings(
+    patch: SettingsPatch,
+    window: WebviewWindow,
+    state: State<'_, SharedState>,
+) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    if let Some(theme) = patch.theme_mode {
+        guard.settings.theme_mode = theme;
+    }
+    if let Some(enabled) = patch.transparency_enabled {
+        guard.settings.transparency_enabled = enabled;
+    }
+    if let Some(opacity) = patch.window_opacity {
+        guard.settings.window_opacity = opacity.clamp(0.0, 0.90);
+    }
+    if let Some(accent) = patch.accent_color {
+        guard.settings.accent_color = accent.into();
+    }
+    if let Some(accent_tint) = patch.accent_tint_enabled {
+        guard.settings.accent_tint_enabled = accent_tint;
+    }
+    guard.apply_acrylic(&window);
+    guard.save_settings();
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn add_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let trimmed = name.trim();
+    if !trimmed.is_empty()
+        && !guard
+            .settings
+            .rooms
+            .iter()
+            .any(|r| r.eq_ignore_ascii_case(trimmed))
+    {
+        guard.settings.rooms.push(trimmed.to_owned());
+        guard.save_settings();
+    }
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn remove_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    if guard.settings.rooms.len() > 1 {
+        guard
+            .settings
+            .rooms
+            .retain(|r| !r.eq_ignore_ascii_case(name.trim()));
+        let fallback = guard
+            .settings
+            .rooms
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "Bedroom".to_owned());
+        let mut lights_changed = false;
+        for light in &mut guard.lights {
+            if light.room.trim().eq_ignore_ascii_case(name.trim()) {
+                light.room = fallback.clone();
+                lights_changed = true;
+            }
+        }
+        if lights_changed {
+            guard.save_devices();
+        }
+        guard.save_settings();
+    }
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn save_preset_color(r: u8, g: u8, b: u8, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    guard.settings.custom_presets.insert(0, Rgb::new(r, g, b));
+    guard.settings.custom_presets.truncate(5);
+    guard.save_settings();
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn minimize_window(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn toggle_maximize_window(window: WebviewWindow) -> Result<bool, String> {
+    let is_max = window.is_maximized().map_err(|e| e.to_string())?;
+    if is_max {
+        window.unmaximize().map_err(|e| e.to_string())?;
+        Ok(false)
+    } else {
+        window.maximize().map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+fn is_window_maximized(window: WebviewWindow) -> Result<bool, String> {
+    window.is_maximized().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn close_window(window: WebviewWindow, state: State<'_, SharedState>) -> Result<(), String> {
+    let minimize_to_tray = {
+        let guard = state.0.lock().expect("app state lock poisoned");
+        guard.settings.minimize_to_tray
+    };
+    if minimize_to_tray {
+        window.hide().map_err(|e| e.to_string())
+    } else {
+        window.close().map_err(|e| e.to_string())
+    }
+}
+
+fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()> {
+    let show_item = MenuItem::with_id(app, "show", "Open Limelight", true, None::<&str>)?;
+    let all_on_item =
+        MenuItem::with_id(app, "all_on", "Turn All Lights On", true, None::<&str>)?;
+    let all_off_item =
+        MenuItem::with_id(app, "all_off", "Turn All Lights Off", true, None::<&str>)?;
+    let scan_item = MenuItem::with_id(app, "scan", "Discover Lights", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Limelight", true, None::<&str>)?;
+
+    let menu = Menu::with_items(
+        app,
+        &[
+            &show_item,
+            &PredefinedMenuItem::separator(app)?,
+            &all_on_item,
+            &all_off_item,
+            &scan_item,
+            &PredefinedMenuItem::separator(app)?,
+            &quit_item,
+        ],
+    )?;
+
+    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+        .menu(&menu)
+        .tooltip("Limelight Smart Lighting")
+        .show_menu_on_left_click(false);
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon);
+    }
+
+    let state_menu = state.clone();
+    let state_click = state;
+
+    builder
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "show" => {
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.show();
+                    let _ = win.unminimize();
+                    let _ = win.set_focus();
+                }
+            }
+            "all_on" | "all_off" => {
+                let is_on = event.id().as_ref() == "all_on";
+                {
+                    let mut guard = state_menu.lock().expect("app state lock poisoned");
+                    let demo = guard.demo_mode;
+                    let mut targets = Vec::new();
+                    for light in &mut guard.lights {
+                        light.is_on = is_on;
+                        targets.push(AppState::target_for(light));
+                    }
+                    if !demo && !targets.is_empty() {
+                        guard
+                            .engine
+                            .send(Command::SetAllPower { targets, is_on });
+                    }
+                }
+                emit_snapshot(app, &state_menu);
+            }
+            "scan" => {
+                {
+                    let mut guard = state_menu.lock().expect("app state lock poisoned");
+                    if !guard.demo_mode {
+                        guard.is_scanning = true;
+                        guard.status_message = Some("Scanning local network...".to_owned());
+                        guard.engine.send(Command::ScanNetwork);
+                    }
+                }
+                emit_snapshot(app, &state_menu);
+            }
+            "quit" => {
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(move |tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let app = tray.app_handle();
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.show();
+                    let _ = win.unminimize();
+                    let _ = win.set_focus();
+                }
+                emit_snapshot(app, &state_click);
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+fn spawn_event_bridge(
+    app: AppHandle,
+    state: Arc<Mutex<AppState>>,
+    mut rx: tokio::sync::mpsc::UnboundedReceiver<Event>,
+) {
+    std::thread::Builder::new()
+        .name("limelight-event-bridge".into())
+        .spawn(move || {
+            while let Some(ev) = rx.blocking_recv() {
+                let mut should_apply_acrylic = false;
+                let mut notification: Option<(String, String)> = None;
+
+                {
+                    let mut guard = state.lock().expect("app state lock poisoned");
+                    match ev {
+                        Event::Initialized {
+                            settings,
+                            saved_devices,
+                        } => {
+                            guard.settings = settings;
+                            should_apply_acrylic = true;
+                            if !guard.demo_mode {
+                                guard.lights =
+                                    saved_devices.into_iter().map(SmartLight::from).collect();
+                                if guard.selected_ip.is_none() {
+                                    guard.selected_ip =
+                                        guard.lights.first().map(|l| l.ip_address.clone());
+                                }
+                            }
+                        }
+                        Event::ScanCompleted(found) => {
+                            guard.is_scanning = false;
+                            let found_count = found.len();
+                            for fresh in found {
+                                if let Some(existing) = guard
+                                    .lights
+                                    .iter_mut()
+                                    .find(|l| l.ip_address == fresh.ip_address)
+                                {
+                                    existing.apply_probe_update(&fresh);
+                                } else {
+                                    guard.lights.push(fresh);
+                                }
+                            }
+                            if guard.selected_ip.is_none() {
+                                guard.selected_ip =
+                                    guard.lights.first().map(|l| l.ip_address.clone());
+                            }
+                            guard.save_devices();
+                            let total = guard.lights.len();
+                            guard.status_message =
+                                Some(format!("Scan complete · {total} device(s)"));
+                            if guard.settings.notifications_enabled && found_count > 0 {
+                                notification = Some((
+                                    "Limelight Discovery".to_owned(),
+                                    format!("Found {found_count} smart light(s) on your network."),
+                                ));
+                            }
+                        }
+                        Event::RefreshCompleted(updates) => {
+                            for (ip, maybe) in updates {
+                                if let Some(existing) =
+                                    guard.lights.iter_mut().find(|l| l.ip_address == ip)
+                                {
+                                    if let Some(fresh) = maybe {
+                                        existing.apply_probe_update(&fresh);
+                                    } else {
+                                        existing.is_online = false;
+                                    }
+                                }
+                            }
+                        }
+                        Event::DeviceProbed { ip, result } => {
+                            if let Some(fresh) = result {
+                                let name = fresh.display_name();
+                                if let Some(existing) = guard
+                                    .lights
+                                    .iter_mut()
+                                    .find(|l| l.ip_address == fresh.ip_address)
+                                {
+                                    existing.apply_probe_update(&fresh);
+                                } else {
+                                    guard.lights.push(fresh);
+                                }
+                                guard.selected_ip = Some(ip.clone());
+                                guard.save_devices();
+                                guard.status_message = Some(format!("Added device at {ip}"));
+                                if guard.settings.notifications_enabled {
+                                    notification = Some((
+                                        "Light Added".to_owned(),
+                                        format!("{name} ({ip}) is ready."),
+                                    ));
+                                }
+                            } else {
+                                guard.status_message =
+                                    Some(format!("No supported light responded at {ip}"));
+                            }
+                        }
+                        Event::Error(msg) => {
+                            guard.is_scanning = false;
+                            guard.status_message = Some(msg);
+                        }
+                        _ => {}
+                    }
+
+                    if should_apply_acrylic && let Some(win) = app.get_webview_window("main") {
+                        guard.apply_acrylic(&win);
+                    }
+                }
+
+                if let Some((title, body)) = notification {
+                    let guard = state.lock().expect("app state lock poisoned");
+                    guard.notifier.notify(&title, &body);
+                }
+
+                emit_snapshot(&app, &state);
+            }
+        })
+        .expect("failed to spawn limelight-event-bridge");
+}
+
+fn spawn_refresh_loop(state: Arc<Mutex<AppState>>) {
+    std::thread::Builder::new()
+        .name("limelight-refresh-loop".into())
+        .spawn(move || {
+            let mut elapsed_secs: u64 = 0;
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                elapsed_secs += 1;
+                let guard = state.lock().expect("app state lock poisoned");
+                if guard.demo_mode || guard.lights.is_empty() {
+                    continue;
+                }
+                let interval = guard.settings.refresh_interval_secs();
+                if elapsed_secs >= interval {
+                    elapsed_secs = 0;
+                    let targets = guard.lights.iter().map(AppState::target_for).collect();
+                    guard.engine.send(Command::RefreshAll(targets));
+                }
+            }
+        })
+        .expect("failed to spawn limelight-refresh-loop");
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+
+    let demo_mode = std::env::args().any(|arg| arg == "--demo");
+    let paths = if demo_mode {
+        OsAppPaths::from_root(std::env::temp_dir().join("limelight-demo"))
+    } else {
+        OsAppPaths::new()
+    };
+
+    let storage = Storage::new(
+        paths.data_dir().to_path_buf(),
+        paths.model_dir().to_path_buf(),
+        paths.legacy_devices_paths(),
+    );
+
+    let (mut engine, lights) = if demo_mode {
+        (LightEngine::detached(), demo::sample_lights())
+    } else {
+        let eng = LightEngine::spawn(storage, UniversalLightService::new(), Arc::new(|| {}));
+        eng.send(Command::Initialize);
+        (eng, Vec::new())
+    };
+
+    let events_rx = engine.take_events();
+    let selected_ip = lights.first().map(|l| l.ip_address.clone());
+
+    let shared = Arc::new(Mutex::new(AppState {
+        demo_mode,
+        lights,
+        settings: AppSettings::default(),
+        selected_ip,
+        is_scanning: false,
+        status_message: None,
+        engine,
+        window_effects: NativeWindowEffects,
+        notifier: NativeNotifier,
+    }));
+
+    let state_for_setup = shared.clone();
+    let state_for_close = shared.clone();
+
+    tauri::Builder::default()
+        .manage(SharedState(shared))
+        .setup(move |app| {
+            if let Some(win) = app.get_webview_window("main") {
+                let guard = state_for_setup.lock().expect("app state lock poisoned");
+                guard.apply_acrylic(&win);
+            }
+            if let Err(err) = setup_tray(app.handle(), state_for_setup.clone()) {
+                tracing::debug!("tray setup unavailable: {err}");
+            }
+            if let Some(rx) = events_rx {
+                spawn_event_bridge(app.handle().clone(), state_for_setup.clone(), rx);
+            }
+            if !demo_mode {
+                spawn_refresh_loop(state_for_setup.clone());
+            }
+            Ok(())
+        })
+        .on_window_event(move |window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let minimize_to_tray = state_for_close
+                    .lock()
+                    .map(|g| g.settings.minimize_to_tray)
+                    .unwrap_or(false);
+                if minimize_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_snapshot,
+            select_light,
+            toggle_light,
+            set_light_power,
+            set_light_brightness,
+            set_light_temperature,
+            set_light_rgb,
+            set_light_scene,
+            update_light_settings,
+            remove_light,
+            pulse_light,
+            reboot_light,
+            scan_network,
+            refresh_all,
+            add_light_by_ip,
+            update_settings,
+            add_room,
+            remove_room,
+            save_preset_color,
+            minimize_window,
+            toggle_maximize_window,
+            is_window_maximized,
+            close_window,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Limelight Tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn demo_snapshot_contains_6_lights_33_scenes_and_12_icons() {
+        let state = AppState {
+            demo_mode: true,
+            lights: demo::sample_lights(),
+            settings: AppSettings::default(),
+            selected_ip: Some("192.168.1.42".to_owned()),
+            is_scanning: false,
+            status_message: None,
+            engine: LightEngine::detached(),
+            window_effects: NativeWindowEffects,
+            notifier: NativeNotifier,
+        };
+        let snap = state.snapshot();
+        assert_eq!(snap.lights.len(), 6);
+        assert_eq!(snap.scenes.len(), 33);
+        assert_eq!(snap.icon_kinds.len(), 12);
+        assert!(snap.demo_mode);
+    }
+}

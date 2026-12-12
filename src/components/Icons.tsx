@@ -1,0 +1,222 @@
+import React from "react";
+
+export type IconName =
+  | "Bulb"
+  | "TableLamp"
+  | "FloorLamp"
+  | "CeilingLamp"
+  | "DeskLamp"
+  | "Chandelier"
+  | "WallSconce"
+  | "LightStrip"
+  | "Spotlight"
+  | "Candle"
+  | "Nightlight"
+  | "ScreenBar"
+  | "power"
+  | "plus"
+  | "sparkles"
+  | "sliders"
+  | "search"
+  | "refresh"
+  | "zap"
+  | "rotate"
+  | "trash";
+
+interface IconProps {
+  name: IconName | string;
+  className?: string;
+}
+
+export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
+  const common = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    className: `block shrink-0 ${className}`,
+  };
+
+  switch (name) {
+    case "TableLamp":
+      return (
+        <svg {...common}>
+          <path d="M12 12v6" />
+          <path d="M4.077 10.615A1 1 0 0 0 5 12h14a1 1 0 0 0 .923-1.385l-3.077-7.384A2 2 0 0 0 15 2H9a2 2 0 0 0-1.846 1.23Z" />
+          <path d="M8 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z" />
+        </svg>
+      );
+    case "FloorLamp":
+      return (
+        <svg {...common}>
+          <path d="M12 10v12" />
+          <path d="M17.929 7.629A1 1 0 0 1 17 9H7a1 1 0 0 1-.928-1.371l2-5A1 1 0 0 1 9 2h6a1 1 0 0 1 .928.629z" />
+          <path d="M9 22h6" />
+        </svg>
+      );
+    case "CeilingLamp":
+      return (
+        <svg {...common}>
+          <path d="M12 2v5" />
+          <path d="M14.829 15.998a3 3 0 1 1-5.658 0" />
+          <path d="M20.92 14.606A1 1 0 0 1 20 16H4a1 1 0 0 1-.92-1.394l3-7A1 1 0 0 1 7 7h10a1 1 0 0 1 .92.606z" />
+        </svg>
+      );
+    case "DeskLamp":
+      return (
+        <svg {...common}>
+          <path d="M10.293 2.293a1 1 0 0 1 1.414 0l2.5 2.5 5.994 1.227a1 1 0 0 1 .506 1.687l-7 7a1 1 0 0 1-1.687-.506l-1.227-5.994-2.5-2.5a1 1 0 0 1 0-1.414z" />
+          <path d="m14.207 4.793-3.414 3.414" />
+          <path d="M3 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+          <path d="m9.086 6.5-4.793 4.793a1 1 0 0 0-.18 1.17L7 18" />
+        </svg>
+      );
+    case "Chandelier":
+      return (
+        <svg {...common}>
+          <path d="M12 2v5" />
+          <path d="M9 2h6" />
+          <path d="M5 13c0-3 3.1-5 7-5s7 2 7 5" />
+          <path d="M12 8v6" />
+          <circle cx="5" cy="15.5" r="1.5" />
+          <circle cx="12" cy="16.5" r="1.5" />
+          <circle cx="19" cy="15.5" r="1.5" />
+        </svg>
+      );
+    case "WallSconce":
+      return (
+        <svg {...common}>
+          <path d="M19.929 18.629A1 1 0 0 1 19 20H9a1 1 0 0 1-.928-1.371l2-5A1 1 0 0 1 11 13h6a1 1 0 0 1 .928.629z" />
+          <path d="M6 3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+          <path d="M8 6h4a2 2 0 0 1 2 2v5" />
+        </svg>
+      );
+    case "LightStrip":
+      return (
+        <svg {...common}>
+          <path d="M5 12h14" />
+        </svg>
+      );
+    case "Spotlight":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 4h.01" />
+          <path d="M20 12h.01" />
+          <path d="M12 20h.01" />
+          <path d="M4 12h.01" />
+          <path d="M17.657 6.343h.01" />
+          <path d="M17.657 17.657h.01" />
+          <path d="M6.343 17.657h.01" />
+          <path d="M6.343 6.343h.01" />
+        </svg>
+      );
+    case "Candle":
+      return (
+        <svg {...common}>
+          <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" />
+        </svg>
+      );
+    case "Nightlight":
+      return (
+        <svg {...common}>
+          <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+        </svg>
+      );
+    case "ScreenBar":
+      return (
+        <svg {...common}>
+          <rect width="20" height="14" x="2" y="3" rx="2" />
+          <line x1="8" x2="16" y1="21" y2="21" />
+          <line x1="12" x2="12" y1="17" y2="21" />
+        </svg>
+      );
+    case "power":
+      return (
+        <svg {...common}>
+          <path d="M12 2v10" />
+          <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+        </svg>
+      );
+    case "plus":
+      return (
+        <svg {...common}>
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </svg>
+      );
+    case "sparkles":
+      return (
+        <svg {...common}>
+          <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
+          <path d="M20 2v4" />
+          <path d="M22 4h-4" />
+          <circle cx="4" cy="20" r="2" />
+        </svg>
+      );
+    case "sliders":
+      return (
+        <svg {...common}>
+          <path d="M10 5H3" />
+          <path d="M12 19H3" />
+          <path d="M14 3v4" />
+          <path d="M16 17v4" />
+          <path d="M21 12h-9" />
+          <path d="M21 19h-5" />
+          <path d="M21 5h-7" />
+          <path d="M8 10v4" />
+          <path d="M8 12H3" />
+        </svg>
+      );
+    case "search":
+      return (
+        <svg {...common}>
+          <path d="m21 21-4.34-4.34" />
+          <circle cx="11" cy="11" r="8" />
+        </svg>
+      );
+    case "refresh":
+      return (
+        <svg {...common}>
+          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+          <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+          <path d="M8 16H3v5" />
+        </svg>
+      );
+    case "zap":
+      return (
+        <svg {...common}>
+          <path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />
+        </svg>
+      );
+    case "rotate":
+      return (
+        <svg {...common}>
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      );
+    case "trash":
+      return (
+        <svg {...common}>
+          <path d="M10 11v6" />
+          <path d="M14 11v6" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+          <path d="M3 6h18" />
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </svg>
+      );
+    case "Bulb":
+    default:
+      return (
+        <svg {...common}>
+          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+          <path d="M9 18h6" />
+          <path d="M10 22h4" />
+        </svg>
+      );
+  }
+};
