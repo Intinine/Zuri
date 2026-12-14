@@ -9,8 +9,8 @@ use crate::dto::{
     AppSnapshot, LightDto, SettingsDto, SettingsPatch, all_icons_dto, all_scenes_dto,
 };
 use limelight_core::{
-    AppSettings, Command, DeviceTarget, Event, LightEngine, LightIconKind, LightMode, Rgb,
-    SavedDeviceRecord, SmartLight, Storage, ThemeMode, UniversalLightService, WizScene,
+    AppSettings, Command, DeviceMeta, DeviceTarget, Event, LightEngine, LightIconKind, LightMode,
+    Rgb, SavedDeviceRecord, SmartLight, Storage, ThemeMode, UniversalLightService, WizScene,
 };
 use limelight_platform::{
     AppPaths, NativeNotifier, NativeWindowEffects, Notifier, OsAppPaths, WindowEffects,
@@ -69,8 +69,8 @@ impl AppState {
             demo_locked: self.demo_locked,
             scenes: all_scenes_dto(),
             icon_kinds: all_icons_dto(),
-            cast: self.cast.dto(),
-            fans: fans::dto(&self.fans),
+            cast: self.cast.dto(&self.settings.device_meta),
+            fans: fans::dto(&self.fans, &self.settings.device_meta),
         }
     }
 
@@ -157,10 +157,21 @@ impl AppState {
         changed
     }
 
-    /// The room a light is shown under; lights without one belong to "Bedroom".
+    /// The room a light is shown under; lights without one belong to "Default".
     fn room_of(light: &SmartLight) -> &str {
         let room = light.room.trim();
-        if room.is_empty() { "Bedroom" } else { room }
+        if room.is_empty() { "Default" } else { room }
+    }
+
+    /// The room a non-light device (fan, cast) is shown under; defaults to "Default".
+    fn device_room<'a>(settings: &'a AppSettings, kind: &str, id: &str) -> &'a str {
+        let key = format!("{kind}:{id}");
+        settings
+            .device_meta
+            .get(&key)
+            .map(|m| m.room.trim())
+            .filter(|r| !r.is_empty())
+            .unwrap_or("Default")
     }
 
     fn target_for(light: &SmartLight) -> DeviceTarget {
@@ -337,6 +348,20 @@ fn set_room_power(
             None,
             None,
         );
+        let fan_ids: Vec<String> = guard
+            .fans
+            .fans()
+            .into_iter()
+            .filter(|f| {
+                f.online && AppState::device_room(&guard.settings, "fan", &f.id).eq_ignore_ascii_case(target_room)
+            })
+            .map(|f| f.id)
+            .collect();
+        for fan_id in fan_ids {
+            let _ = guard
+                .fans
+                .send(&fan_id, limelight_atomberg::FanCommand::Power(is_on));
+        }
         guard.snapshot()
     };
     emit_snapshot(&app, &state.0);
@@ -457,8 +482,8 @@ fn update_light_settings(
         let light = find_light_mut(&mut guard.lights, &ip)?;
         light.custom_name = custom_name.trim().to_owned();
         let trimmed_room = room.trim();
-        light.room = if trimmed_room.is_empty() {
-            "Bedroom".to_owned()
+        light.room = if trimmed_room.is_empty() || trimmed_room.eq_ignore_ascii_case("Default") {
+            String::new()
         } else {
             trimmed_room.to_owned()
         };
@@ -466,6 +491,43 @@ fn update_light_settings(
     }
     guard.save_devices();
     Ok(guard.snapshot())
+}
+
+#[tauri::command]
+fn update_device_settings(
+    kind: String,
+    id: String,
+    custom_name: String,
+    room: String,
+    icon_type: String,
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<AppSnapshot, String> {
+    if kind != "fan" && kind != "cast" {
+        return Err(format!("Unsupported device kind: {kind}"));
+    }
+    let snapshot = {
+        let mut guard = state.0.lock().expect("app state lock poisoned");
+        let key = format!("{kind}:{id}");
+        let trimmed_room = room.trim();
+        let stored_room = if trimmed_room.is_empty() || trimmed_room.eq_ignore_ascii_case("Default") {
+            String::new()
+        } else {
+            trimmed_room.to_owned()
+        };
+        guard.settings.device_meta.insert(
+            key,
+            DeviceMeta {
+                custom_name: custom_name.trim().to_owned(),
+                room: stored_room,
+                icon_type: icon_type.trim().to_owned(),
+            },
+        );
+        guard.save_settings();
+        guard.snapshot()
+    };
+    emit_snapshot(&app, &state.0);
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -639,21 +701,21 @@ fn add_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
 fn remove_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
     let mut guard = state.0.lock().expect("app state lock poisoned");
     if guard.settings.rooms.len() > 1 {
+        let removed = name.trim();
         guard
             .settings
             .rooms
-            .retain(|r| !r.eq_ignore_ascii_case(name.trim()));
-        let fallback = guard
-            .settings
-            .rooms
-            .first()
-            .cloned()
-            .unwrap_or_else(|| "Bedroom".to_owned());
+            .retain(|r| !r.eq_ignore_ascii_case(removed));
         let mut lights_changed = false;
         for light in &mut guard.lights {
-            if light.room.trim().eq_ignore_ascii_case(name.trim()) {
-                light.room = fallback.clone();
+            if light.room.trim().eq_ignore_ascii_case(removed) {
+                light.room = String::new();
                 lights_changed = true;
+            }
+        }
+        for meta in guard.settings.device_meta.values_mut() {
+            if meta.room.trim().eq_ignore_ascii_case(removed) {
+                meta.room = String::new();
             }
         }
         if lights_changed {
@@ -1197,6 +1259,7 @@ pub fn run() {
             set_light_rgb,
             set_light_scene,
             update_light_settings,
+            update_device_settings,
             remove_light,
             pulse_light,
             reboot_light,

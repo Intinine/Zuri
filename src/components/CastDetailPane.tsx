@@ -2,6 +2,7 @@ import React from "react";
 import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import { castIcon, castKindLabel } from "../lib/devices";
 import type { CastDeviceDto, CastDto, SettingsDto } from "../types";
+import { DeviceDetailHeader } from "./DeviceDetailHeader";
 import { Icon } from "./Icons";
 
 interface CastDetailPaneProps {
@@ -9,6 +10,8 @@ interface CastDetailPaneProps {
   cast: CastDto;
   settings: SettingsDto;
   onToggle: (id: string) => void;
+  onUpdateMeta: (id: string, customName: string, room: string, iconType: string) => void;
+  onOpenSettings: () => void;
 }
 
 const METER_DELAYS = ["0ms", "-420ms", "-180ms", "-640ms"];
@@ -19,6 +22,8 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
   cast,
   settings,
   onToggle,
+  onUpdateMeta,
+  onOpenSettings,
 }) => {
   const isLight = isLightTheme(settings.themeMode);
   const accentCss = rgbToCss(settings.accentColor, 1);
@@ -43,16 +48,26 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
   const message = engaged || (!cast.activeId && !cast.connectingId) ? cast.message : null;
   const isError = !!message && !engaged && message !== "Stopped casting";
 
+  const deviceIcon = device.iconType || castIcon(device);
+
   return (
-    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
-      <div className="mb-4 min-w-0">
-        <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight truncate ${primaryText}`}>
-          {device.name}
-        </h2>
-        <p className={`text-[12.5px] mt-1 truncate tabular-nums ${mutedText}`}>
-          {[castKindLabel(device), device.model, device.ip].filter(Boolean).join(" · ")}
-        </p>
-      </div>
+    <div className="h-full flex flex-col gap-[var(--space-stack)] p-1 pr-1.5 overflow-y-auto limelight-scroll">
+      <DeviceDetailHeader
+        deviceKey={`cast:${device.id}`}
+        displayName={device.displayName}
+        room={device.room}
+        subtitle={[castKindLabel(device), device.model, device.ip].filter(Boolean).join(" · ")}
+        settings={settings}
+        infoItems={[
+          { label: "IP", value: device.ip, mono: true },
+          { label: "Type", value: castKindLabel(device) },
+          { label: "Model", value: device.model || "—" },
+          { label: "ID", value: device.id, mono: true },
+        ]}
+        onRename={(nextName) => onUpdateMeta(device.id, nextName, device.room, deviceIcon)}
+        onMoveRoom={(nextRoom) => onUpdateMeta(device.id, device.displayName, nextRoom, deviceIcon)}
+        onOpenSettings={onOpenSettings}
+      />
 
       <div className={`animate-rise rounded-[20px] border ${cardSurface}`}>
         <div className="flex items-center gap-3.5 px-[var(--space-card-x)] py-[var(--space-card-y)]">
@@ -75,7 +90,7 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
                   : "bg-white/[0.10] text-white/75"
             }`}
           >
-            <Icon name={castIcon(device)} className="w-[20px] h-[20px]" />
+            <Icon name={deviceIcon} className="w-[20px] h-[20px]" />
           </span>
 
           <div className="min-w-0 flex-1">
@@ -107,7 +122,7 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
           <button
             type="button"
             onClick={() => onToggle(device.id)}
-            aria-label={engaged ? `Stop casting to ${device.name}` : `Cast to ${device.name}`}
+            aria-label={engaged ? `Stop casting to ${device.displayName}` : `Cast to ${device.displayName}`}
             style={engaged ? undefined : { backgroundColor: accentCss, color: accentInk }}
             className={`press h-[36px] min-w-[92px] px-4 rounded-xl text-[12.5px] font-semibold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 ${
               engaged ? neutralBtn : ""

@@ -1,8 +1,11 @@
+use limelight_atomberg::{Fan, FanState};
 use limelight_cast::{CastDevice, CastKind};
 use limelight_core::{
-    ALL_SCENES, AppSettings, Automation, LightIconKind, LightMode, Rgb, SmartLight, ThemeMode,
+    ALL_SCENES, AppSettings, Automation, DeviceMeta, LightIconKind, LightMode, Rgb, SmartLight,
+    ThemeMode,
 };
 use serde::{Deserialize, Serialize};
+use std::net::Ipv4Addr;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,7 +59,7 @@ pub struct LightDto {
 impl From<&SmartLight> for LightDto {
     fn from(light: &SmartLight) -> Self {
         let room = if light.room.trim().is_empty() {
-            "Bedroom".to_owned()
+            "Default".to_owned()
         } else {
             light.room.clone()
         };
@@ -171,8 +174,60 @@ pub struct AppSnapshot {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct FanDto {
+    pub id: String,
+    pub name: String,
+    pub custom_name: String,
+    pub display_name: String,
+    pub room: String,
+    pub icon_type: String,
+    pub series: String,
+    pub ip: Ipv4Addr,
+    pub online: bool,
+    pub dimmable: bool,
+    pub light_modes: bool,
+    pub state: Option<FanState>,
+}
+
+impl FanDto {
+    pub fn from_fan(fan: &Fan, meta: Option<&DeviceMeta>) -> Self {
+        let custom_name = meta.map(|m| m.custom_name.trim().to_owned()).unwrap_or_default();
+        let display_name = if custom_name.is_empty() {
+            fan.name.clone()
+        } else {
+            custom_name.clone()
+        };
+        let room = meta
+            .map(|m| m.room.trim())
+            .filter(|r| !r.is_empty())
+            .unwrap_or("Default")
+            .to_owned();
+        let icon_type = meta
+            .map(|m| m.icon_type.trim())
+            .filter(|i| !i.is_empty())
+            .unwrap_or("fan")
+            .to_owned();
+        Self {
+            id: fan.id.clone(),
+            name: fan.name.clone(),
+            custom_name,
+            display_name,
+            room,
+            icon_type,
+            series: fan.series.clone(),
+            ip: fan.ip,
+            online: fan.online,
+            dimmable: fan.dimmable,
+            light_modes: fan.light_modes,
+            state: fan.state,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FansDto {
-    pub fans: Vec<limelight_atomberg::Fan>,
+    pub fans: Vec<FanDto>,
     /// Set when the app can't listen for fans (port in use, blocked).
     pub error: Option<String>,
 }
@@ -182,16 +237,45 @@ pub struct FansDto {
 pub struct CastDeviceDto {
     pub id: String,
     pub name: String,
+    pub custom_name: String,
+    pub display_name: String,
+    pub room: String,
+    pub icon_type: String,
     pub model: String,
     pub kind: CastKind,
     pub ip: String,
 }
 
-impl From<&CastDevice> for CastDeviceDto {
-    fn from(d: &CastDevice) -> Self {
+impl CastDeviceDto {
+    pub fn from_device(d: &CastDevice, meta: Option<&DeviceMeta>) -> Self {
+        let custom_name = meta.map(|m| m.custom_name.trim().to_owned()).unwrap_or_default();
+        let display_name = if custom_name.is_empty() {
+            d.name.clone()
+        } else {
+            custom_name.clone()
+        };
+        let room = meta
+            .map(|m| m.room.trim())
+            .filter(|r| !r.is_empty())
+            .unwrap_or("Default")
+            .to_owned();
+        let default_icon = match d.kind {
+            CastKind::Tv => "tv",
+            CastKind::Group => "speakers",
+            CastKind::Speaker => "speaker",
+        };
+        let icon_type = meta
+            .map(|m| m.icon_type.trim())
+            .filter(|i| !i.is_empty())
+            .unwrap_or(default_icon)
+            .to_owned();
         Self {
             id: d.id.clone(),
             name: d.name.clone(),
+            custom_name,
+            display_name,
+            room,
+            icon_type,
             model: d.model.clone(),
             kind: d.kind,
             ip: d.ip.to_string(),

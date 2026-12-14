@@ -4,6 +4,8 @@
 use crate::dto::{CastDeviceDto, CastDto};
 use crate::{AppState, SharedState, TRAY_ID, emit_snapshot};
 use limelight_cast::{CastCommand, CastController, CastDevice, CastEvent};
+use limelight_core::DeviceMeta;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::menu::{CheckMenuItem, IsMenuItem, MenuItem, PredefinedMenuItem, Submenu};
@@ -39,9 +41,16 @@ impl CastState {
         self.controller.take_events()
     }
 
-    pub fn dto(&self) -> CastDto {
+    pub fn dto(&self, device_meta: &BTreeMap<String, DeviceMeta>) -> CastDto {
         CastDto {
-            devices: self.devices.iter().map(CastDeviceDto::from).collect(),
+            devices: self
+                .devices
+                .iter()
+                .map(|d| {
+                    let key = format!("cast:{}", d.id);
+                    CastDeviceDto::from_device(d, device_meta.get(&key))
+                })
+                .collect(),
             active_id: self.active.clone(),
             connecting_id: self.connecting.clone(),
             is_searching: self.searching,

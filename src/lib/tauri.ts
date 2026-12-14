@@ -31,6 +31,20 @@ export const api = {
       room,
       iconType,
     }),
+  updateDeviceSettings: (
+    kind: "fan" | "cast",
+    id: string,
+    customName: string,
+    room: string,
+    iconType: string
+  ) =>
+    invoke<AppSnapshot>("update_device_settings", {
+      kind,
+      id,
+      customName,
+      room,
+      iconType,
+    }),
   removeLight: (ip: string) => invoke<AppSnapshot>("remove_light", { ip }),
   pulseLight: (ip: string) => invoke<void>("pulse_light", { ip }),
   rebootLight: (ip: string) => invoke<void>("reboot_light", { ip }),

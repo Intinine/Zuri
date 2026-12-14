@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import type {
+  CastDeviceDto,
   CastDto,
   DeviceSelection,
   FanCommand,
@@ -14,6 +15,11 @@ import { BottomNavBar } from "./BottomNavBar";
 import { DeviceTile } from "./DeviceTile";
 import { Icon } from "./Icons";
 import { LightTile } from "./LightTile";
+
+type RoomDevice =
+  | { kind: "light"; light: LightDto }
+  | { kind: "fan"; fan: FanDto }
+  | { kind: "cast"; device: CastDeviceDto };
 
 interface LeftSidebarProps {
   lights: LightDto[];
@@ -49,26 +55,34 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const isLight = isLightTheme(settings.themeMode);
   const accentCss = rgbToCss(settings.accentColor, 1);
 
-  const roomMap = new Map<string, LightDto[]>();
-  for (const room of settings.rooms) {
-    roomMap.set(room, []);
-  }
-  for (const light of lights) {
-    const rawRoom = light.room.trim() || settings.rooms[0] || "Bedroom";
+  const roomMap = new Map<string, RoomDevice[]>();
+  const addToRoom = (raw: string, entry: RoomDevice) => {
+    const trimmed = raw.trim() || "Default";
+    const configured = settings.rooms.find((r) => r.toLowerCase() === trimmed.toLowerCase());
     const existingKey = Array.from(roomMap.keys()).find(
-      (k) => k.toLowerCase() === rawRoom.toLowerCase()
+      (k) => k.toLowerCase() === trimmed.toLowerCase()
     );
-    const key = existingKey ?? rawRoom;
+    const key = configured ?? existingKey ?? (trimmed.toLowerCase() === "default" ? "Default" : trimmed);
     const list = roomMap.get(key) ?? [];
-    list.push(light);
+    list.push(entry);
     roomMap.set(key, list);
+  };
+
+  for (const light of lights) {
+    addToRoom(light.room, { kind: "light", light });
+  }
+  for (const fan of fans) {
+    addToRoom(fan.room, { kind: "fan", fan });
+  }
+  for (const device of cast.devices) {
+    addToRoom(device.room, { kind: "cast", device });
   }
 
   const rooms = Array.from(roomMap.entries()).sort(([a], [b]) => {
     const idxA = settings.rooms.findIndex((r) => r.toLowerCase() === a.toLowerCase());
     const idxB = settings.rooms.findIndex((r) => r.toLowerCase() === b.toLowerCase());
-    const rankA = idxA === -1 ? 999 : idxA;
-    const rankB = idxB === -1 ? 999 : idxB;
+    const rankA = a.toLowerCase() === "default" ? 1000 : idxA === -1 ? 999 : idxA;
+    const rankB = b.toLowerCase() === "default" ? 1000 : idxB === -1 ? 999 : idxB;
     return rankA !== rankB ? rankA - rankB : a.localeCompare(b);
   });
 
@@ -83,69 +97,6 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const isSelected = (kind: DeviceSelection["kind"], id: string) =>
     activeTab === "devices" && selection?.kind === kind && "id" in selection && selection.id === id;
   const hasAnything = lights.length > 0 || fans.length > 0 || cast.devices.length > 0;
-
-  const divider = (
-    <div
-      className={`h-[1px] w-full mt-[calc(var(--space-group)/2)] mb-[var(--space-group)] ${
-        isLight ? "bg-black/[0.11]" : "bg-white/[0.14]"
-      }`}
-    />
-  );
-
-  /** Collapsible heading for the Fans and Speakers & TVs groups. */
-  const sectionHeader = (key: string, title: string, detail: string) => {
-    const isCollapsed = !!collapsedRooms[key];
-    return (
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <button
-          type="button"
-          aria-expanded={!isCollapsed}
-          aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${title}`}
-          onClick={() => toggleCollapse(key)}
-          className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer group"
-        >
-          <span
-            className={`transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
-              isCollapsed ? "-rotate-90" : "rotate-0"
-            } ${isLight ? "text-[#141418]/75" : "text-white/80"}`}
-          >
-            <Icon name="chevron" className="w-4 h-4" />
-          </span>
-          <h2
-            className={`text-[clamp(15px,1.7vw,20px)] font-semibold leading-tight truncate ${
-              isLight ? "text-[#141418]" : "text-white"
-            }`}
-          >
-            {title}
-          </h2>
-        </button>
-        <span
-          className={`text-[12px] font-medium tabular-nums shrink-0 ${
-            isLight ? "text-[#141418]/80" : "text-white/84"
-          }`}
-        >
-          {detail}
-        </span>
-      </div>
-    );
-  };
-
-  const tileGrid = (count: number, render: (i: number) => React.ReactNode) => (
-    <div className="grid grid-cols-2 gap-3 mb-1">
-      {Array.from({ length: count }, (_, i) => (
-        <div
-          key={i}
-          style={{ "--i": i } as React.CSSProperties}
-          className={`animate-rise ${count % 2 === 1 && i === count - 1 ? "col-span-2" : ""}`}
-        >
-          {render(i)}
-        </div>
-      ))}
-    </div>
-  );
-
-  const fansOn = fans.filter((f) => f.state?.power).length;
-  const activeCast = cast.devices.find((d) => d.id === cast.activeId);
 
   return (
     <div className="relative w-[50%] min-w-[295px] max-w-[660px] h-full flex flex-col">
@@ -199,12 +150,20 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
         ) : (
           <div style={{ paddingBottom: "var(--dock-clearance)" }}>
-            {rooms.map(([roomName, roomLights], idx) => {
-              const isEmpty = roomLights.length === 0;
+            {rooms.map(([roomName, roomDevices], idx) => {
               const isCollapsed = !!collapsedRooms[roomName];
+              const roomLights = roomDevices
+                .filter((d): d is { kind: "light"; light: LightDto } => d.kind === "light")
+                .map((d) => d.light);
+              const roomFans = roomDevices
+                .filter((d): d is { kind: "fan"; fan: FanDto } => d.kind === "fan")
+                .map((d) => d.fan);
               const onLights = roomLights.filter((l) => l.isOn);
-              const allOn = !isEmpty && onLights.length === roomLights.length;
-              const someOn = !isEmpty && onLights.length > 0 && !allOn;
+              const onFans = roomFans.filter((f) => !!f.state?.power);
+              const controllableCount = roomLights.length + roomFans.length;
+              const onCount = onLights.length + onFans.length;
+              const allOn = controllableCount > 0 && onCount === controllableCount;
+              const someOn = onCount > 0 && !allOn;
               const avgBrightness =
                 onLights.length > 0
                   ? Math.round(
@@ -222,217 +181,180 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     />
                   )}
 
-                  {isEmpty ? (
-                    <div className="flex items-center justify-between gap-2 py-1 opacity-65">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <h2
-                          className={`text-[clamp(14px,1.5vw,17px)] font-semibold leading-tight truncate ${
-                            isLight ? "text-[#141418]" : "text-white"
-                          }`}
-                        >
-                          {roomName}
-                        </h2>
-                        <span
-                          className={`text-[11.5px] font-medium ${
-                            isLight ? "text-[#141418]/75" : "text-white/75"
-                          }`}
-                        >
-                          Empty
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={openAdd}
-                        className={`h-[26px] px-2.5 rounded-lg border text-[11.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
-                          isLight
-                            ? "border-black/20 text-[#141418] hover:bg-black/[0.06]"
-                            : "border-white/25 text-white/90 hover:bg-white/[0.08]"
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <button
+                      type="button"
+                      aria-expanded={!isCollapsed}
+                      aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${roomName}`}
+                      onClick={() => toggleCollapse(roomName)}
+                      className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer group"
+                    >
+                      <span
+                        className={`transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
+                          isCollapsed ? "-rotate-90" : "rotate-0"
+                        } ${isLight ? "text-[#141418]/75" : "text-white/80"}`}
+                      >
+                        <Icon name="chevron" className="w-4 h-4" />
+                      </span>
+                      <h2
+                        className={`text-[clamp(15px,1.7vw,20px)] font-semibold leading-tight truncate ${
+                          isLight ? "text-[#141418]" : "text-white"
                         }`}
                       >
-                        Add a light
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between gap-2 mb-3">
+                        {roomName}
+                      </h2>
+                    </button>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {roomLights.length > 0 && (
+                        <span
+                          title="Average brightness of active lights in room"
+                          className={`inline-flex items-center gap-1 text-[12px] font-medium tabular-nums ${
+                            isLight ? "text-[#141418]/80" : "text-white/84"
+                          }`}
+                        >
+                          <Icon name="sun" className="w-3.5 h-3.5" />
+                          <span>{onLights.length > 0 ? `${avgBrightness}%` : "Off"}</span>
+                        </span>
+                      )}
+
+                      {controllableCount > 0 && (
                         <button
                           type="button"
-                          aria-expanded={!isCollapsed}
-                          aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${roomName}`}
-                          onClick={() => toggleCollapse(roomName)}
-                          className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer group"
+                          role="switch"
+                          aria-checked={allOn ? true : someOn ? "mixed" : false}
+                          aria-label={`Toggle all devices in ${roomName}`}
+                          title={
+                            allOn
+                              ? `Turn off all in ${roomName}`
+                              : `Turn on all in ${roomName}`
+                          }
+                          onClick={() => onToggleRoomPower(roomName, !allOn)}
+                          style={
+                            allOn
+                              ? { backgroundColor: accentCss }
+                              : someOn
+                                ? { backgroundColor: rgbToCss(settings.accentColor, 0.50) }
+                                : undefined
+                          }
+                          className={`press relative w-[40px] h-[22px] rounded-full cursor-pointer ${
+                            allOn || someOn
+                              ? ""
+                              : isLight
+                                ? "bg-black/[0.18]"
+                                : "bg-white/[0.22]"
+                          }`}
                         >
-                          <span
-                            className={`transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
-                              isCollapsed ? "-rotate-90" : "rotate-0"
-                            } ${isLight ? "text-[#141418]/75" : "text-white/80"}`}
-                          >
-                            <Icon name="chevron" className="w-4 h-4" />
-                          </span>
-                          <h2
-                            className={`text-[clamp(15px,1.7vw,20px)] font-semibold leading-tight truncate ${
-                              isLight ? "text-[#141418]" : "text-white"
-                            }`}
-                          >
-                            {roomName}
-                          </h2>
+                          {someOn ? (
+                            <span className="animate-pop absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[11px] h-[2.5px] rounded-full bg-white shadow-xs" />
+                          ) : (
+                            <span
+                              className={`absolute top-[3px] left-[3px] w-[16px] h-[16px] rounded-full bg-white shadow-xs transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
+                                allOn ? "translate-x-[18px]" : "translate-x-0"
+                              }`}
+                            />
+                          )}
                         </button>
+                      )}
+                    </div>
+                  </div>
 
-                        <div className="flex items-center gap-2.5 shrink-0">
-                          <span
-                            title="Average brightness of active lights in room"
-                            className={`inline-flex items-center gap-1 text-[12px] font-medium tabular-nums ${
-                              isLight ? "text-[#141418]/80" : "text-white/84"
-                            }`}
-                          >
-                            <Icon name="sun" className="w-3.5 h-3.5" />
-                            <span>{onLights.length > 0 ? `${avgBrightness}%` : "Off"}</span>
-                          </span>
+                  {!isCollapsed && (
+                    <div className="grid grid-cols-2 gap-3 mb-1">
+                      {roomDevices.map((entry, tileIdx) => {
+                        const isLoneLast =
+                          roomDevices.length % 2 === 1 && tileIdx === roomDevices.length - 1;
+                        const key =
+                          entry.kind === "light"
+                            ? `light:${entry.light.ipAddress}`
+                            : entry.kind === "fan"
+                              ? `fan:${entry.fan.id}`
+                              : `cast:${entry.device.id}`;
 
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={allOn ? true : someOn ? "mixed" : false}
-                            aria-label={`Toggle all lights in ${roomName}`}
-                            title={
-                              allOn
-                                ? `Turn off all in ${roomName}`
-                                : `Turn on all in ${roomName}`
-                            }
-                            onClick={() => onToggleRoomPower(roomName, !allOn)}
-                            style={
-                              allOn
-                                ? { backgroundColor: accentCss }
-                                : someOn
-                                  ? { backgroundColor: rgbToCss(settings.accentColor, 0.50) }
-                                  : undefined
-                            }
-                            className={`press relative w-[40px] h-[22px] rounded-full cursor-pointer ${
-                              allOn || someOn
-                                ? ""
-                                : isLight
-                                  ? "bg-black/[0.18]"
-                                  : "bg-white/[0.22]"
-                            }`}
+                        return (
+                          <div
+                            key={key}
+                            style={{ "--i": tileIdx } as React.CSSProperties}
+                            className={`animate-rise ${isLoneLast ? "col-span-2" : ""}`}
                           >
-                            {someOn ? (
-                              <span className="animate-pop absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[11px] h-[2.5px] rounded-full bg-white shadow-xs" />
-                            ) : (
-                              <span
-                                className={`absolute top-[3px] left-[3px] w-[16px] h-[16px] rounded-full bg-white shadow-xs transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
-                                  allOn ? "translate-x-[18px]" : "translate-x-0"
-                                }`}
+                            {entry.kind === "light" && (
+                              <LightTile
+                                light={entry.light}
+                                isSelected={isSelected("light", entry.light.ipAddress)}
+                                isLightMode={isLight}
+                                accentColor={settings.accentColor}
+                                onTogglePower={onTogglePower}
+                                onSelectOnly={(ip) => {
+                                  onSelectTab("devices");
+                                  onSelect({ kind: "light", id: ip });
+                                }}
                               />
                             )}
-                          </button>
-                        </div>
-                      </div>
-
-                      {!isCollapsed && (
-                        <div className="grid grid-cols-2 gap-3 mb-1">
-                          {roomLights.map((light, tileIdx) => {
-                            const isLoneLast =
-                              roomLights.length % 2 === 1 && tileIdx === roomLights.length - 1;
-                            return (
-                              <div
-                                key={light.ipAddress}
-                                style={{ "--i": tileIdx } as React.CSSProperties}
-                                className={`animate-rise ${isLoneLast ? "col-span-2" : ""}`}
-                              >
-                                <LightTile
-                                  light={light}
-                                  isSelected={isSelected("light", light.ipAddress)}
-                                  isLightMode={isLight}
+                            {entry.kind === "fan" && (() => {
+                              const fan = entry.fan;
+                              const on = !!fan.state?.power;
+                              return (
+                                <DeviceTile
+                                  name={fan.displayName}
+                                  subText={fanStatus(fan)}
+                                  icon={fan.iconType || "fan"}
+                                  active={on}
+                                  disabled={!fan.online}
+                                  spinSeconds={fanSpinSeconds(fan.state?.speed ?? 1)}
+                                  isSelected={isSelected("fan", fan.id)}
                                   accentColor={settings.accentColor}
-                                  onTogglePower={onTogglePower}
-                                  onSelectOnly={(ip) => {
+                                  actionLabel={
+                                    on ? `Turn off ${fan.displayName}` : `Turn on ${fan.displayName}`
+                                  }
+                                  onAction={() =>
+                                    onFanCommand(fan.id, { kind: "power", value: !on })
+                                  }
+                                  onSelect={() => {
                                     onSelectTab("devices");
-                                    onSelect({ kind: "light", id: ip });
+                                    onSelect({ kind: "fan", id: fan.id });
                                   }}
                                 />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </>
+                              );
+                            })()}
+                            {entry.kind === "cast" && (() => {
+                              const device = entry.device;
+                              const playing = cast.activeId === device.id;
+                              const connecting = cast.connectingId === device.id;
+                              return (
+                                <DeviceTile
+                                  name={device.displayName}
+                                  subText={
+                                    connecting
+                                      ? "Connecting…"
+                                      : playing
+                                        ? "Playing laptop audio"
+                                        : castKindLabel(device)
+                                  }
+                                  icon={device.iconType || castIcon(device)}
+                                  active={playing || connecting}
+                                  isSelected={isSelected("cast", device.id)}
+                                  accentColor={settings.accentColor}
+                                  actionLabel={
+                                    playing || connecting
+                                      ? `Stop casting to ${device.displayName}`
+                                      : `Cast laptop audio to ${device.displayName}`
+                                  }
+                                  onAction={() => onCastToggle(device.id)}
+                                  onSelect={() => {
+                                    onSelectTab("devices");
+                                    onSelect({ kind: "cast", id: device.id });
+                                  }}
+                                />
+                              );
+                            })()}
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               );
             })}
-
-            {fans.length > 0 && (
-              <div>
-                {rooms.length > 0 && divider}
-                {sectionHeader("__fans", "Fans", fansOn > 0 ? `${fansOn} on` : "All off")}
-                {!collapsedRooms.__fans &&
-                  tileGrid(fans.length, (i) => {
-                    const fan = fans[i];
-                    const on = !!fan.state?.power;
-                    return (
-                      <DeviceTile
-                        name={fan.name}
-                        subText={fanStatus(fan)}
-                        icon="fan"
-                        active={on}
-                        disabled={!fan.online}
-                        spinSeconds={fanSpinSeconds(fan.state?.speed ?? 1)}
-                        isSelected={isSelected("fan", fan.id)}
-                        accentColor={settings.accentColor}
-                        actionLabel={on ? `Turn off ${fan.name}` : `Turn on ${fan.name}`}
-                        onAction={() => onFanCommand(fan.id, { kind: "power", value: !on })}
-                        onSelect={() => {
-                          onSelectTab("devices");
-                          onSelect({ kind: "fan", id: fan.id });
-                        }}
-                      />
-                    );
-                  })}
-              </div>
-            )}
-
-            {cast.devices.length > 0 && (
-              <div>
-                {(rooms.length > 0 || fans.length > 0) && divider}
-                {sectionHeader(
-                  "__cast",
-                  "Speakers & TVs",
-                  activeCast ? `Casting to ${activeCast.name}` : ""
-                )}
-                {!collapsedRooms.__cast &&
-                  tileGrid(cast.devices.length, (i) => {
-                    const device = cast.devices[i];
-                    const playing = cast.activeId === device.id;
-                    const connecting = cast.connectingId === device.id;
-                    return (
-                      <DeviceTile
-                        name={device.name}
-                        subText={
-                          connecting
-                            ? "Connecting…"
-                            : playing
-                              ? "Playing laptop audio"
-                              : castKindLabel(device)
-                        }
-                        icon={castIcon(device)}
-                        active={playing || connecting}
-                        isSelected={isSelected("cast", device.id)}
-                        accentColor={settings.accentColor}
-                        actionLabel={
-                          playing || connecting
-                            ? `Stop casting to ${device.name}`
-                            : `Cast laptop audio to ${device.name}`
-                        }
-                        onAction={() => onCastToggle(device.id)}
-                        onSelect={() => {
-                          onSelectTab("devices");
-                          onSelect({ kind: "cast", id: device.id });
-                        }}
-                      />
-                    );
-                  })}
-              </div>
-            )}
           </div>
         )}
       </div>

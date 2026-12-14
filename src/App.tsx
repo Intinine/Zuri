@@ -5,7 +5,7 @@ import { DiscoverPane } from "./components/DiscoverPane";
 import { FanDetailPane } from "./components/FanDetailPane";
 import { LeftSidebar } from "./components/LeftSidebar";
 import { LightDetailPane } from "./components/LightDetailPane";
-import { LightSettingsModal } from "./components/LightSettingsModal";
+import { LightSettingsModal, type DeviceSettingsTarget } from "./components/LightSettingsModal";
 import { SettingsPane } from "./components/SettingsPane";
 import { TitleBar } from "./components/TitleBar";
 import { isLightTheme, rgbToHex, windowSurfaceColor } from "./lib/color";
@@ -272,6 +272,12 @@ export const App: React.FC = () => {
               fan={selectedFan}
               settings={settings}
               onCommand={(id, command) => api.fanCommand(id, command).then(setSnapshot)}
+              onUpdateMeta={(id, customName, room, iconType) => {
+                void api
+                  .updateDeviceSettings("fan", id, customName, room, iconType)
+                  .then(setSnapshot);
+              }}
+              onOpenSettings={() => setLightSettingsOpen(true)}
             />
           )}
           {activeTab === "devices" && selectedCast && (
@@ -280,6 +286,12 @@ export const App: React.FC = () => {
               cast={cast}
               settings={settings}
               onToggle={(id) => void api.castToggle(id).then(setSnapshot).catch(console.error)}
+              onUpdateMeta={(id, customName, room, iconType) => {
+                void api
+                  .updateDeviceSettings("cast", id, customName, room, iconType)
+                  .then(setSnapshot);
+              }}
+              onOpenSettings={() => setLightSettingsOpen(true)}
             />
           )}
           {activeTab === "devices" && selection.kind === "add" && (
@@ -319,28 +331,61 @@ export const App: React.FC = () => {
         </div>
       </div>
 
-      {lightSettingsOpen && selectedLight && (
-        <LightSettingsModal
-          light={selectedLight}
-          iconKinds={iconKinds}
-          settings={settings}
-          onClose={() => setLightSettingsOpen(false)}
-          onApply={(ip, customName, room, iconType) => {
-            void api.updateLightSettings(ip, customName, room, iconType).then((next) => {
-              setSnapshot(next);
-              setLightSettingsOpen(false);
-            });
-          }}
-          onPulse={(ip) => void api.pulseLight(ip)}
-          onReboot={(ip) => void api.rebootLight(ip)}
-          onRemove={(ip) => {
-            void api.removeLight(ip).then((next) => {
-              setSnapshot(next);
-              setLightSettingsOpen(false);
-            });
-          }}
-        />
-      )}
+      {lightSettingsOpen && (() => {
+        const settingsTarget: DeviceSettingsTarget | null = selectedLight
+          ? { kind: "light", light: selectedLight }
+          : selectedFan
+            ? { kind: "fan", fan: selectedFan }
+            : selectedCast
+              ? { kind: "cast", device: selectedCast }
+              : null;
+        if (!settingsTarget) return null;
+        return (
+          <LightSettingsModal
+            target={settingsTarget}
+            iconKinds={iconKinds}
+            settings={settings}
+            onClose={() => setLightSettingsOpen(false)}
+            onApply={(customName, room, iconType) => {
+              const req =
+                settingsTarget.kind === "light"
+                  ? api.updateLightSettings(
+                      settingsTarget.light.ipAddress,
+                      customName,
+                      room,
+                      iconType
+                    )
+                  : settingsTarget.kind === "fan"
+                    ? api.updateDeviceSettings(
+                        "fan",
+                        settingsTarget.fan.id,
+                        customName,
+                        room,
+                        iconType
+                      )
+                    : api.updateDeviceSettings(
+                        "cast",
+                        settingsTarget.device.id,
+                        customName,
+                        room,
+                        iconType
+                      );
+              void req.then((next) => {
+                setSnapshot(next);
+                setLightSettingsOpen(false);
+              });
+            }}
+            onPulse={(ip) => void api.pulseLight(ip)}
+            onReboot={(ip) => void api.rebootLight(ip)}
+            onRemove={(ip) => {
+              void api.removeLight(ip).then((next) => {
+                setSnapshot(next);
+                setLightSettingsOpen(false);
+              });
+            }}
+          />
+        );
+      })()}
     </div>
   );
 };

@@ -20,5 +20,5 @@ pub use model::{LightMode, LightProtocol, LightState, SavedDeviceRecord, SmartLi
 pub use providers::LightProvider;
 pub use scenes::{ALL_SCENES, SceneCategory, WizScene};
 pub use service::UniversalLightService;
-pub use settings::{AppSettings, StudioBackground, ThemeMode};
+pub use settings::{AppSettings, DeviceMeta, StudioBackground, ThemeMode};
 pub use storage::{Storage, StorageError};

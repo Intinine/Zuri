@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import type { FanCommand, FanDto, FanLightMode, SettingsDto } from "../types";
+import { DeviceDetailHeader } from "./DeviceDetailHeader";
 import { Icon } from "./Icons";
 import { fanSpinSeconds, fanStatus } from "../lib/devices";
 import { Switch } from "./Switch";
@@ -9,6 +10,8 @@ interface FanDetailPaneProps {
   fan: FanDto;
   settings: SettingsDto;
   onCommand: (id: string, command: FanCommand) => Promise<void>;
+  onUpdateMeta: (id: string, customName: string, room: string, iconType: string) => void;
+  onOpenSettings: () => void;
 }
 
 const SPEEDS = [1, 2, 3, 4, 5, 6];
@@ -27,13 +30,19 @@ const LIGHT_MODES: { id: FanLightMode; label: string }[] = [
 ];
 
 /** Controls for one Atomberg fan, shown when it is selected in the device list. */
-export const FanDetailPane: React.FC<FanDetailPaneProps> = ({ fan, settings, onCommand }) => {
+export const FanDetailPane: React.FC<FanDetailPaneProps> = ({
+  fan,
+  settings,
+  onCommand,
+  onUpdateMeta,
+  onOpenSettings,
+}) => {
   const isLight = isLightTheme(settings.themeMode);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [fan.id]);
 
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
   const mutedText = isLight ? "text-[#141418]/72" : "text-white/72";
+  const on = !!fan.state?.power;
 
   const send = (command: FanCommand) => {
     setError(null);
@@ -41,15 +50,49 @@ export const FanDetailPane: React.FC<FanDetailPaneProps> = ({ fan, settings, onC
   };
 
   return (
-    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
-      <div className="mb-4">
-        <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight truncate ${primaryText}`}>
-          {fan.name}
-        </h2>
-        <p className={`text-[12.5px] mt-1 tabular-nums ${mutedText}`}>
-          Atomberg fan{fan.series ? ` · ${fan.series}` : ""} · {fan.ip}
-        </p>
-      </div>
+    <div className="h-full flex flex-col gap-[var(--space-stack)] p-1 pr-1.5 overflow-y-auto limelight-scroll">
+      <DeviceDetailHeader
+        deviceKey={`fan:${fan.id}`}
+        displayName={fan.displayName}
+        room={fan.room}
+        subtitle={`Atomberg fan${fan.series ? ` · ${fan.series}` : ""} · ${fanStatus(fan)}`}
+        settings={settings}
+        infoItems={[
+          { label: "IP", value: fan.ip, mono: true },
+          { label: "Series", value: fan.series || "—" },
+          { label: "MAC / ID", value: fan.id, mono: true },
+          { label: "Dimmable", value: fan.dimmable ? "Yes" : "No" },
+          { label: "Light modes", value: fan.lightModes ? "Yes" : "No" },
+          { label: "Status", value: fan.online ? "Online" : "Offline" },
+        ]}
+        leftSlot={
+          <button
+            type="button"
+            disabled={!fan.online}
+            aria-label={on ? `Turn off ${fan.displayName}` : `Turn on ${fan.displayName}`}
+            onClick={() => send({ kind: "power", value: !on })}
+            style={{
+              boxShadow: on
+                ? `0 0 0 5px ${rgbToCss(settings.accentColor, isLight ? 0.28 : 0.22)}`
+                : "none",
+            }}
+            className={`relative w-[44px] h-[44px] shrink-0 rounded-full border flex items-center justify-center transition-[transform,background-color,border-color,box-shadow,color] duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] motion-reduce:transform-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+              on
+                ? isLight
+                  ? "bg-[#141418] text-white border-black/20"
+                  : "bg-white/[0.95] text-[#111115] border-white/30"
+                : isLight
+                  ? "bg-black/[0.08] text-[#141418] border-black/15"
+                  : "bg-white/[0.14] text-white border-white/25"
+            }`}
+          >
+            <Icon name="power" className="w-[20px] h-[20px]" />
+          </button>
+        }
+        onRename={(nextName) => onUpdateMeta(fan.id, nextName, fan.room, fan.iconType)}
+        onMoveRoom={(nextRoom) => onUpdateMeta(fan.id, fan.displayName, nextRoom, fan.iconType)}
+        onOpenSettings={onOpenSettings}
+      />
 
       <FanCard fan={fan} settings={settings} isLight={isLight} onCommand={send} />
 
@@ -132,12 +175,12 @@ const FanCard: React.FC<FanCardProps> = ({ fan, settings, isLight, onCommand }) 
             style={{ "--spin-dur": `${fanSpinSeconds(state?.speed ?? 1)}s` } as React.CSSProperties}
             className={`flex ${on ? "fan-spin" : ""}`}
           >
-            <Icon name="fan" className="w-[20px] h-[20px]" />
+            <Icon name={fan.iconType || "fan"} className="w-[20px] h-[20px]" />
           </span>
         </span>
 
         <div className="min-w-0 flex-1">
-          <div className={`text-[14px] font-semibold truncate ${primaryText}`}>{fan.name}</div>
+          <div className={`text-[14px] font-semibold truncate ${primaryText}`}>{fan.displayName}</div>
           <div className={`text-[12px] mt-0.5 truncate tabular-nums ${mutedText}`}>
             {status}
             {fan.series ? ` · ${fan.series}` : ""}
@@ -146,7 +189,7 @@ const FanCard: React.FC<FanCardProps> = ({ fan, settings, isLight, onCommand }) 
 
         <Switch
           checked={on}
-          label={`${fan.name} power`}
+          label={`${fan.displayName} power`}
           accentCss={accentCss}
           isLight={isLight}
           disabled={disabled}

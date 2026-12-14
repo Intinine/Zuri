@@ -1,6 +1,7 @@
 use crate::automation::Automation;
 use crate::color::Rgb;
 use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
 
 /// Visual theme preference for the Zuri UI.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -53,6 +54,19 @@ pub fn default_rooms() -> Vec<String> {
     ]
 }
 
+/// User-configured metadata (custom name, room, icon) for non-light devices
+/// such as fans and cast speakers, keyed by `"<kind>:<id>"`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+pub struct DeviceMeta {
+    #[serde(alias = "custom_name")]
+    pub custom_name: String,
+    #[serde(alias = "room")]
+    pub room: String,
+    #[serde(alias = "icon_type")]
+    pub icon_type: String,
+}
+
 /// Persistent application settings with backward-compatible field aliases.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
@@ -101,6 +115,9 @@ pub struct AppSettings {
     /// Time-of-day routines, run while the app is open or in the tray.
     #[serde(alias = "automations")]
     pub automations: Vec<Automation>,
+    /// Per-device overrides (name, room, icon) for fans and cast devices.
+    #[serde(alias = "device_meta")]
+    pub device_meta: BTreeMap<String, DeviceMeta>,
 }
 
 impl Default for AppSettings {
@@ -127,6 +144,7 @@ impl Default for AppSettings {
             custom_presets: Vec::new(),
             demo_mode: false,
             automations: Vec::new(),
+            device_meta: BTreeMap::new(),
         }
     }
 }

@@ -99,6 +99,10 @@ export type CastKind = "speaker" | "tv" | "group";
 export interface CastDeviceDto {
   id: string;
   name: string;
+  customName: string;
+  displayName: string;
+  room: string;
+  iconType: string;
   model: string;
   kind: CastKind;
   ip: string;
@@ -128,6 +132,10 @@ export interface FanStateDto {
 export interface FanDto {
   id: string;
   name: string;
+  customName: string;
+  displayName: string;
+  room: string;
+  iconType: string;
   series: string;
   ip: string;
   online: boolean;

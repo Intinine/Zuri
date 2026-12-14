@@ -6,7 +6,7 @@ import { Icon, type IconName } from "./Icons";
 interface DeviceTileProps {
   name: string;
   subText: string;
-  icon: IconName;
+  icon: IconName | string;
   /** On, playing, or otherwise active: the icon takes the accent colour. */
   active: boolean;
   isSelected: boolean;

@@ -97,8 +97,8 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
 
   const lightName = (key: string) =>
     lights.find((l) => lightKey(l) === key || l.ipAddress === key)?.displayName ?? "a removed light";
-  const fanName = (id: string) => fans.find((f) => f.id === id)?.name ?? "a fan";
-  const castName = (id: string) => castDevices.find((d) => d.id === id)?.name ?? "a speaker";
+  const fanName = (id: string) => fans.find((f) => f.id === id)?.displayName ?? "a fan";
+  const castName = (id: string) => castDevices.find((d) => d.id === id)?.displayName ?? "a speaker";
 
   const describeAction = (a: AutomationAction): string => {
     switch (a.kind) {
@@ -543,7 +543,7 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
                   >
                     {fans.map((f) => (
                       <option key={f.id} value={f.id}>
-                        {f.name}
+                        {f.displayName}
                       </option>
                     ))}
                     {!fans.some((f) => f.id === action.id) && (
@@ -591,7 +591,7 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
                 >
                   {castDevices.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name}
+                      {d.displayName}
                     </option>
                   ))}
                   {!castDevices.some((d) => d.id === action.deviceId) && (

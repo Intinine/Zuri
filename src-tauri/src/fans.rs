@@ -1,15 +1,24 @@
 //! Shell glue for Atomberg fans: the snapshot field, the IPC command, and the bridge
 //! that pushes a fresh snapshot whenever a fan appears or reports a change.
 
-use crate::dto::FansDto;
+use crate::dto::{FanDto, FansDto};
 use crate::{AppState, SharedState, emit_snapshot};
 use limelight_atomberg::{FanCommand, FanController};
+use limelight_core::DeviceMeta;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, State};
 
-pub fn dto(controller: &FanController) -> FansDto {
+pub fn dto(controller: &FanController, device_meta: &BTreeMap<String, DeviceMeta>) -> FansDto {
     FansDto {
-        fans: controller.fans(),
+        fans: controller
+            .fans()
+            .into_iter()
+            .map(|f| {
+                let key = format!("fan:{}", f.id);
+                FanDto::from_fan(&f, device_meta.get(&key))
+            })
+            .collect(),
         error: controller.listen_error(),
     }
 }
