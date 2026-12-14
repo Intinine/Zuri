@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#23242e"/>
+      <stop offset="1" stop-color="#0d0e13"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#fffde0"/>
+      <stop offset="0.5" stop-color="#fdfd83"/>
+      <stop offset="1" stop-color="#f6c445"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx="0.4" cy="0.36" r="0.64">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#fdfd83"/>
+      <stop offset="1" stop-color="#f6c445"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fdfd83" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#fdfd83" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Dark tile so the mark reads on light and dark taskbars alike -->
+  <rect x="48" y="48" width="928" height="928" rx="224" fill="url(#tile)"/>
+  <rect x="49.5" y="49.5" width="925" height="925" rx="222.5" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="3"/>
+
+  <!-- Z monogram: the top stroke stops short, and the light sits where it would end -->
+  <path d="M286 356 H594 L346 676 H738" fill="none" stroke="url(#mark)" stroke-width="112" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- The light -->
+  <circle cx="726" cy="356" r="150" fill="url(#glow)"/>
+  <circle cx="726" cy="356" r="64" fill="url(#lamp)"/>
+</svg>

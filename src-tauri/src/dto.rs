@@ -1,5 +1,6 @@
+use limelight_cast::{CastDevice, CastKind};
 use limelight_core::{
-    ALL_SCENES, AppSettings, LightIconKind, LightMode, Rgb, SmartLight, ThemeMode,
+    ALL_SCENES, AppSettings, Automation, LightIconKind, LightMode, Rgb, SmartLight, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
 
@@ -94,6 +95,11 @@ pub struct SettingsDto {
     pub accent_tint_enabled: bool,
     pub rooms: Vec<String>,
     pub custom_presets: Vec<RgbDto>,
+    pub demo_mode: bool,
+    pub minimize_to_tray: bool,
+    /// Zuri starts hidden in the tray when you sign in. Read from the OS, not settings.
+    pub start_with_os: bool,
+    pub automations: Vec<Automation>,
 }
 
 impl From<&AppSettings> for SettingsDto {
@@ -106,6 +112,10 @@ impl From<&AppSettings> for SettingsDto {
             accent_tint_enabled: s.accent_tint_enabled,
             rooms: s.rooms.clone(),
             custom_presets: s.custom_presets.iter().copied().map(RgbDto::from).collect(),
+            demo_mode: s.demo_mode,
+            minimize_to_tray: s.minimize_to_tray,
+            start_with_os: false,
+            automations: s.automations.clone(),
         }
     }
 }
@@ -118,6 +128,9 @@ pub struct SettingsPatch {
     pub window_opacity: Option<f64>,
     pub accent_color: Option<RgbDto>,
     pub accent_tint_enabled: Option<bool>,
+    pub demo_mode: Option<bool>,
+    pub minimize_to_tray: Option<bool>,
+    pub start_with_os: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -148,8 +161,52 @@ pub struct AppSnapshot {
     pub is_refreshing: bool,
     pub status_message: Option<String>,
     pub demo_mode: bool,
+    /// Demo was forced with `--demo`; the settings switch cannot turn it off.
+    pub demo_locked: bool,
     pub scenes: Vec<SceneDto>,
     pub icon_kinds: Vec<IconMetaDto>,
+    pub cast: CastDto,
+    pub fans: FansDto,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FansDto {
+    pub fans: Vec<limelight_atomberg::Fan>,
+    /// Set when the app can't listen for fans (port in use, blocked).
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CastDeviceDto {
+    pub id: String,
+    pub name: String,
+    pub model: String,
+    pub kind: CastKind,
+    pub ip: String,
+}
+
+impl From<&CastDevice> for CastDeviceDto {
+    fn from(d: &CastDevice) -> Self {
+        Self {
+            id: d.id.clone(),
+            name: d.name.clone(),
+            model: d.model.clone(),
+            kind: d.kind,
+            ip: d.ip.to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CastDto {
+    pub devices: Vec<CastDeviceDto>,
+    pub active_id: Option<String>,
+    pub connecting_id: Option<String>,
+    pub is_searching: bool,
+    pub message: Option<String>,
 }
 
 pub fn all_scenes_dto() -> Vec<SceneDto> {

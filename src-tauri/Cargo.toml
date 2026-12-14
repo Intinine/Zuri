@@ -3,7 +3,7 @@ name = "limelight-tauri"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Tauri desktop shell for Limelight universal smart lighting controller"
+description = "Tauri desktop shell for Zuri, a local smart home controller"
 
 [lib]
 name = "limelight_tauri_lib"
@@ -23,12 +23,17 @@ custom-protocol = ["tauri/custom-protocol"]
 [dependencies]
 limelight-core.workspace = true
 limelight-platform.workspace = true
+limelight-cast.workspace = true
+limelight-atomberg.workspace = true
 tauri = { version = "2", features = ["tray-icon"] }
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-std"] }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+tauri-plugin-autostart = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
 tempfile = "3"

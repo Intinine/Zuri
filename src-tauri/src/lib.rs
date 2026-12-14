@@ -1,5 +1,9 @@
+mod automations;
+mod cast;
 mod demo;
 mod dto;
+mod fans;
+mod mcp;
 
 use crate::dto::{
     AppSnapshot, LightDto, SettingsDto, SettingsPatch, all_icons_dto, all_scenes_dto,
@@ -13,16 +17,26 @@ use limelight_platform::{
 };
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tauri::Wry;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 const STATE_EVENT: &str = "limelight://state";
 const TRAY_ID: &str = "limelight-tray";
+const MAIN_WINDOW: &str = "main";
+/// Passed by the sign-in launcher: start in the tray without opening the window.
+const HIDDEN_ARG: &str = "--hidden";
 
 struct AppState {
+    /// Sample lights are shown and no commands reach the network.
     demo_mode: bool,
+    /// Started with `--demo` (no engine); demo cannot be switched off.
+    demo_locked: bool,
     lights: Vec<SmartLight>,
+    /// Real devices parked while demo mode is switched on at runtime.
+    real_lights: Vec<SmartLight>,
     settings: AppSettings,
     selected_ip: Option<String>,
     is_scanning: bool,
@@ -31,21 +45,56 @@ struct AppState {
     engine: LightEngine,
     window_effects: NativeWindowEffects,
     notifier: NativeNotifier,
+    cast: cast::CastState,
+    fans: limelight_atomberg::FanController,
+    /// Whether the OS launches Zuri at sign-in; the OS owns this, so it is cached here.
+    start_with_os: bool,
+    /// Wakes the automation scheduler when automations change.
+    automations_changed: std::sync::mpsc::Sender<()>,
 }
 
 impl AppState {
     fn snapshot(&self) -> AppSnapshot {
         AppSnapshot {
             lights: self.lights.iter().map(LightDto::from).collect(),
-            settings: SettingsDto::from(&self.settings),
+            settings: SettingsDto {
+                start_with_os: self.start_with_os,
+                ..SettingsDto::from(&self.settings)
+            },
             selected_ip: self.selected_ip.clone(),
             is_scanning: self.is_scanning,
             is_refreshing: self.is_refreshing,
             status_message: self.status_message.clone(),
             demo_mode: self.demo_mode,
+            demo_locked: self.demo_locked,
             scenes: all_scenes_dto(),
             icon_kinds: all_icons_dto(),
+            cast: self.cast.dto(),
+            fans: fans::dto(&self.fans),
         }
+    }
+
+    /// Swaps between sample lights and the user's real devices.
+    fn set_demo(&mut self, on: bool) {
+        if self.demo_locked || self.demo_mode == on {
+            return;
+        }
+        self.demo_mode = on;
+        self.is_scanning = false;
+        self.is_refreshing = false;
+        if on {
+            self.real_lights = std::mem::replace(&mut self.lights, demo::sample_lights());
+            self.status_message = Some("Demo mode: showing sample lights".to_owned());
+        } else {
+            self.lights = std::mem::take(&mut self.real_lights);
+            self.status_message = None;
+            if !self.lights.is_empty() {
+                self.is_refreshing = true;
+                let targets = self.lights.iter().map(Self::target_for).collect();
+                self.engine.send(Command::RefreshAll(targets));
+            }
+        }
+        self.selected_ip = self.lights.first().map(|l| l.ip_address.clone());
     }
 
     fn save_devices(&self) {
@@ -59,8 +108,59 @@ impl AppState {
 
     fn save_settings(&self) {
         if !self.demo_mode {
-            self.engine.send(Command::SaveSettings(self.settings.clone()));
+            self.engine
+                .send(Command::SaveSettings(self.settings.clone()));
         }
+    }
+
+    /// Sets power, and optionally brightness and white temperature, on every light
+    /// `matches` picks. Returns how many lights it changed.
+    fn apply_lights(
+        &mut self,
+        matches: impl Fn(&SmartLight) -> bool,
+        is_on: bool,
+        brightness: Option<u8>,
+        kelvin: Option<u16>,
+    ) -> usize {
+        let demo = self.demo_mode;
+        let mut targets = Vec::new();
+        for light in self.lights.iter_mut().filter(|l| matches(l)) {
+            light.is_on = is_on;
+            let target = Self::target_for(light);
+            if is_on {
+                if let Some(b) = brightness {
+                    light.brightness = b.clamp(1, 100);
+                    if !demo {
+                        self.engine.send(Command::SetBrightness {
+                            target: target.clone(),
+                            brightness: light.brightness,
+                        });
+                    }
+                }
+                if let Some(k) = kelvin {
+                    light.color_temperature = k.clamp(2000, 6500);
+                    light.current_mode = LightMode::Temperature;
+                    if !demo {
+                        self.engine.send(Command::SetColorTemperature {
+                            target: target.clone(),
+                            kelvin: light.color_temperature,
+                        });
+                    }
+                }
+            }
+            targets.push(target);
+        }
+        let changed = targets.len();
+        if !demo && !targets.is_empty() {
+            self.engine.send(Command::SetAllPower { targets, is_on });
+        }
+        changed
+    }
+
+    /// The room a light is shown under; lights without one belong to "Bedroom".
+    fn room_of(light: &SmartLight) -> &str {
+        let room = light.room.trim();
+        if room.is_empty() { "Bedroom" } else { room }
     }
 
     fn target_for(light: &SmartLight) -> DeviceTarget {
@@ -72,11 +172,24 @@ impl AppState {
     }
 
     fn apply_acrylic(&self, window: &WebviewWindow) {
-        let dark_mode = self.settings.theme_mode != ThemeMode::Light;
-        let base: (u8, u8, u8) = if dark_mode { (12, 13, 18) } else { (242, 244, 249) };
-        let tint_rgb = if self.settings.accent_tint_enabled {
+        apply_backdrop(&self.window_effects, &self.settings, window);
+    }
+}
+
+/// Applies the acrylic window backdrop. Reaching the native window handle waits on the
+/// main thread, so background threads call this with a settings copy, never while
+/// holding the app-state lock.
+fn apply_backdrop(effects: &NativeWindowEffects, settings: &AppSettings, window: &WebviewWindow) {
+    {
+        let dark_mode = settings.theme_mode != ThemeMode::Light;
+        let base: (u8, u8, u8) = if dark_mode {
+            (12, 13, 18)
+        } else {
+            (242, 244, 249)
+        };
+        let tint_rgb = if settings.accent_tint_enabled {
             let k = if dark_mode { 0.12_f32 } else { 0.14_f32 };
-            let a = self.settings.accent_color;
+            let a = settings.accent_color;
             (
                 (f32::from(base.0) + (f32::from(a.r) - f32::from(base.0)) * k).round() as u8,
                 (f32::from(base.1) + (f32::from(a.g) - f32::from(base.1)) * k).round() as u8,
@@ -85,22 +198,28 @@ impl AppState {
         } else {
             base
         };
-        self.window_effects.apply_acrylic(
+        effects.apply_acrylic(
             window,
-            self.settings.transparency_enabled,
-            self.settings.window_opacity as f32,
+            settings.transparency_enabled,
+            settings.window_opacity as f32,
             tint_rgb,
             dark_mode,
         );
     }
+}
 
+impl AppState {
     fn tray_tooltip(&self) -> String {
         let total = self.lights.len();
-        if total == 0 {
-            "Limelight — No lights connected".to_owned()
+        let lights = if total == 0 {
+            "No lights connected".to_owned()
         } else {
             let active = self.lights.iter().filter(|l| l.is_on).count();
-            format!("Limelight — {active}/{total} active")
+            format!("{active}/{total} lights on")
+        };
+        match self.cast.active_name() {
+            Some(name) => format!("Zuri — {lights} · Casting to {name}"),
+            None => format!("Zuri — {lights}"),
         }
     }
 }
@@ -118,7 +237,10 @@ fn emit_snapshot(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
     let _ = app.emit(STATE_EVENT, snapshot);
 }
 
-fn find_light_mut<'a>(lights: &'a mut [SmartLight], ip: &str) -> Result<&'a mut SmartLight, String> {
+fn find_light_mut<'a>(
+    lights: &'a mut [SmartLight],
+    ip: &str,
+) -> Result<&'a mut SmartLight, String> {
     lights
         .iter_mut()
         .find(|l| l.ip_address == ip)
@@ -206,23 +328,13 @@ fn set_room_power(
 ) -> AppSnapshot {
     let snapshot = {
         let mut guard = state.0.lock().expect("app state lock poisoned");
-        let demo = guard.demo_mode;
         let target_room = room.trim();
-        let mut targets = Vec::new();
-        for light in &mut guard.lights {
-            let light_room = if light.room.trim().is_empty() {
-                "Bedroom"
-            } else {
-                light.room.trim()
-            };
-            if light_room.eq_ignore_ascii_case(target_room) {
-                light.is_on = is_on;
-                targets.push(AppState::target_for(light));
-            }
-        }
-        if !demo && !targets.is_empty() {
-            guard.engine.send(Command::SetAllPower { targets, is_on });
-        }
+        guard.apply_lights(
+            |l| AppState::room_of(l).eq_ignore_ascii_case(target_room),
+            is_on,
+            None,
+            None,
+        );
         guard.snapshot()
     };
     emit_snapshot(&app, &state.0);
@@ -454,9 +566,19 @@ fn add_light_by_ip(ip: String, state: State<'_, SharedState>) -> AppSnapshot {
 fn update_settings(
     patch: SettingsPatch,
     window: WebviewWindow,
+    app: AppHandle,
     state: State<'_, SharedState>,
 ) -> AppSnapshot {
     let mut guard = state.0.lock().expect("app state lock poisoned");
+    if let Some(demo) = patch.demo_mode
+        && !guard.demo_locked
+    {
+        guard.settings.demo_mode = demo;
+        guard.set_demo(demo);
+        if let Some(tray) = app.tray_by_id(TRAY_ID) {
+            let _ = tray.set_tooltip(Some(guard.tray_tooltip()));
+        }
+    }
     if let Some(theme) = patch.theme_mode {
         guard.settings.theme_mode = theme;
     }
@@ -471,6 +593,23 @@ fn update_settings(
     }
     if let Some(accent_tint) = patch.accent_tint_enabled {
         guard.settings.accent_tint_enabled = accent_tint;
+    }
+    if let Some(keep) = patch.minimize_to_tray {
+        guard.settings.minimize_to_tray = keep;
+    }
+    if let Some(on) = patch.start_with_os {
+        let launcher = app.autolaunch();
+        let result = if on {
+            launcher.enable()
+        } else {
+            launcher.disable()
+        };
+        match result {
+            Ok(()) => guard.start_with_os = on,
+            Err(e) => {
+                guard.status_message = Some(format!("Couldn't change start with Windows: {e}"))
+            }
+        }
     }
     guard.apply_acrylic(&window);
     guard.save_settings();
@@ -566,31 +705,68 @@ fn is_window_maximized(window: WebviewWindow) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn close_window(window: WebviewWindow, state: State<'_, SharedState>) -> Result<(), String> {
-    let minimize_to_tray = {
-        let guard = state.0.lock().expect("app state lock poisoned");
-        guard.settings.minimize_to_tray
-    };
-    if minimize_to_tray {
-        window.hide().map_err(|e| e.to_string())
-    } else {
-        window.close().map_err(|e| e.to_string())
-    }
+fn close_window(window: WebviewWindow) -> Result<(), String> {
+    // With "keep running in the tray" on, the app outlives the window (see `run`).
+    window.close().map_err(|e| e.to_string())
 }
 
-fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()> {
-    let show_item = MenuItem::with_id(app, "show", "Open Limelight", true, None::<&str>)?;
-    let all_on_item =
-        MenuItem::with_id(app, "all_on", "Turn All Lights On", true, None::<&str>)?;
+/// Shows the main window, creating it if it was closed to the tray. Closing destroys
+/// the webview, so Zuri holds only its small Rust core in memory while in the tray.
+fn show_main_window(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
+    if let Some(win) = app.get_webview_window(MAIN_WINDOW) {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+        return;
+    }
+    // Building a window from inside a tray or menu event handler can deadlock on
+    // Windows, so build it on its own thread; Tauri hands the work to the event loop.
+    let app = app.clone();
+    let state = state.clone();
+    std::thread::spawn(move || {
+        if app.get_webview_window(MAIN_WINDOW).is_some() {
+            return; // Another click got there first.
+        }
+        let Some(config) = app.config().app.windows.first() else {
+            return;
+        };
+        let window =
+            match tauri::WebviewWindowBuilder::from_config(&app, config).and_then(|b| b.build()) {
+                Ok(window) => window,
+                Err(e) => {
+                    tracing::warn!("couldn't open the window: {e}");
+                    return;
+                }
+            };
+        let settings = state.lock().expect("app state lock poisoned").settings.clone();
+        apply_backdrop(&NativeWindowEffects, &settings, &window);
+        let _ = window.set_focus();
+        // Polling paused while the window was closed; catch up now.
+        let mut guard = state.lock().expect("app state lock poisoned");
+        if !guard.demo_mode && !guard.lights.is_empty() && !guard.is_refreshing {
+            guard.is_refreshing = true;
+            let targets = guard.lights.iter().map(AppState::target_for).collect();
+            guard.engine.send(Command::RefreshAll(targets));
+        }
+        guard.cast.search();
+    });
+}
+
+fn tray_menu(app: &AppHandle, cast_view: &cast::CastMenuView) -> tauri::Result<Menu<Wry>> {
+    let show_item = MenuItem::with_id(app, "show", "Open Zuri", true, None::<&str>)?;
+    let all_on_item = MenuItem::with_id(app, "all_on", "Turn All Lights On", true, None::<&str>)?;
     let all_off_item =
         MenuItem::with_id(app, "all_off", "Turn All Lights Off", true, None::<&str>)?;
     let scan_item = MenuItem::with_id(app, "scan", "Discover Lights", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit Limelight", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Zuri", true, None::<&str>)?;
 
-    let menu = Menu::with_items(
+    let cast_menu = cast_view.submenu(app)?;
+    Menu::with_items(
         app,
         &[
             &show_item,
+            &PredefinedMenuItem::separator(app)?,
+            &cast_menu,
             &PredefinedMenuItem::separator(app)?,
             &all_on_item,
             &all_off_item,
@@ -598,11 +774,19 @@ fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()>
             &PredefinedMenuItem::separator(app)?,
             &quit_item,
         ],
-    )?;
+    )
+}
 
+fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()> {
+    let cast_view = state
+        .lock()
+        .expect("app state lock poisoned")
+        .cast
+        .menu_view();
+    let menu = tray_menu(app, &cast_view)?;
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
-        .tooltip("Limelight Smart Lighting")
+        .tooltip("Zuri — home control")
         .show_menu_on_left_click(false);
 
     if let Some(icon) = app.default_window_icon().cloned() {
@@ -614,29 +798,13 @@ fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()>
 
     builder
         .on_menu_event(move |app, event| match event.id().as_ref() {
-            "show" => {
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.show();
-                    let _ = win.unminimize();
-                    let _ = win.set_focus();
-                }
-            }
+            "show" => show_main_window(app, &state_menu),
             "all_on" | "all_off" => {
                 let is_on = event.id().as_ref() == "all_on";
-                {
-                    let mut guard = state_menu.lock().expect("app state lock poisoned");
-                    let demo = guard.demo_mode;
-                    let mut targets = Vec::new();
-                    for light in &mut guard.lights {
-                        light.is_on = is_on;
-                        targets.push(AppState::target_for(light));
-                    }
-                    if !demo && !targets.is_empty() {
-                        guard
-                            .engine
-                            .send(Command::SetAllPower { targets, is_on });
-                    }
-                }
+                state_menu
+                    .lock()
+                    .expect("app state lock poisoned")
+                    .apply_lights(|_| true, is_on, None, None);
                 emit_snapshot(app, &state_menu);
             }
             "scan" => {
@@ -651,9 +819,14 @@ fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()>
                 emit_snapshot(app, &state_menu);
             }
             "quit" => {
+                if let Ok(mut guard) = state_menu.lock() {
+                    guard.cast.stop();
+                }
                 app.exit(0);
             }
-            _ => {}
+            other => {
+                cast::handle_menu(app, &state_menu, other);
+            }
         })
         .on_tray_icon_event(move |tray, event| {
             if let TrayIconEvent::Click {
@@ -663,11 +836,7 @@ fn setup_tray(app: &AppHandle, state: Arc<Mutex<AppState>>) -> tauri::Result<()>
             } = event
             {
                 let app = tray.app_handle();
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.show();
-                    let _ = win.unminimize();
-                    let _ = win.set_focus();
-                }
+                show_main_window(app, &state_click);
                 emit_snapshot(app, &state_click);
             }
         })
@@ -686,6 +855,7 @@ fn spawn_event_bridge(
         .spawn(move || {
             while let Some(ev) = rx.blocking_recv() {
                 let mut should_apply_acrylic = false;
+                let mut backdrop_settings: Option<AppSettings> = None;
                 let mut notification: Option<(String, String)> = None;
 
                 {
@@ -696,15 +866,18 @@ fn spawn_event_bridge(
                             saved_devices,
                         } => {
                             guard.settings = settings;
+                            let _ = guard.automations_changed.send(());
                             should_apply_acrylic = true;
-                            if !guard.demo_mode {
+                            if !guard.demo_locked {
                                 guard.lights =
                                     saved_devices.into_iter().map(SmartLight::from).collect();
                                 if guard.selected_ip.is_none() {
                                     guard.selected_ip =
                                         guard.lights.first().map(|l| l.ip_address.clone());
                                 }
-                                if !guard.lights.is_empty() {
+                                if guard.settings.demo_mode {
+                                    guard.set_demo(true);
+                                } else if !guard.lights.is_empty() {
                                     guard.is_refreshing = true;
                                     let targets =
                                         guard.lights.iter().map(AppState::target_for).collect();
@@ -712,18 +885,24 @@ fn spawn_event_bridge(
                                 }
                             }
                         }
+                        // Late network results must not touch the sample lights.
+                        Event::ScanCompleted(_)
+                        | Event::RefreshCompleted(_)
+                        | Event::DeviceProbed { .. }
+                        | Event::PowerResult { .. }
+                            if guard.demo_mode =>
+                        {
+                            guard.is_scanning = false;
+                            guard.is_refreshing = false;
+                        }
                         Event::ScanCompleted(found) => {
                             guard.is_scanning = false;
                             let found_count = found.len();
                             for fresh in found {
-                                if let Some(existing) = guard
-                                    .lights
-                                    .iter_mut()
-                                    .find(|l| {
-                                        l.same_mac(&fresh.mac_address)
-                                            || l.ip_address == fresh.ip_address
-                                    })
-                                {
+                                if let Some(existing) = guard.lights.iter_mut().find(|l| {
+                                    l.same_mac(&fresh.mac_address)
+                                        || l.ip_address == fresh.ip_address
+                                }) {
                                     let old_ip = existing.ip_address.clone();
                                     existing.apply_probe_update(&fresh);
                                     let new_ip = existing.ip_address.clone();
@@ -744,7 +923,7 @@ fn spawn_event_bridge(
                                 Some(format!("Scan complete · {total} device(s)"));
                             if guard.settings.notifications_enabled && found_count > 0 {
                                 notification = Some((
-                                    "Limelight Discovery".to_owned(),
+                                    "Zuri Discovery".to_owned(),
                                     format!("Found {found_count} smart light(s) on your network."),
                                 ));
                             }
@@ -765,8 +944,7 @@ fn spawn_event_bridge(
                                             ip_changed = true;
                                             if guard.selected_ip.as_deref() == Some(old_ip.as_str())
                                             {
-                                                guard.selected_ip =
-                                                    Some(fresh.ip_address.clone());
+                                                guard.selected_ip = Some(fresh.ip_address.clone());
                                             }
                                         }
                                         guard.lights[idx].apply_probe_update(&fresh);
@@ -829,9 +1007,15 @@ fn spawn_event_bridge(
                         _ => {}
                     }
 
-                    if should_apply_acrylic && let Some(win) = app.get_webview_window("main") {
-                        guard.apply_acrylic(&win);
+                    if should_apply_acrylic {
+                        backdrop_settings = Some(guard.settings.clone());
                     }
+                }
+
+                if let Some(settings) = backdrop_settings
+                    && let Some(win) = app.get_webview_window("main")
+                {
+                    apply_backdrop(&NativeWindowEffects, &settings, &win);
                 }
 
                 if let Some((title, body)) = notification {
@@ -845,28 +1029,41 @@ fn spawn_event_bridge(
         .expect("failed to spawn limelight-event-bridge");
 }
 
-fn spawn_refresh_loop(state: Arc<Mutex<AppState>>) {
+/// Polls the lights for changes made elsewhere, only while the window is open: in the
+/// tray nothing shows them, and opening the window refreshes at once.
+fn spawn_refresh_loop(app: AppHandle, state: Arc<Mutex<AppState>>) {
     std::thread::Builder::new()
         .name("limelight-refresh-loop".into())
         .spawn(move || {
-            let mut elapsed_secs: u64 = 0;
             loop {
-                std::thread::sleep(Duration::from_secs(1));
-                elapsed_secs += 1;
-                let mut guard = state.lock().expect("app state lock poisoned");
-                if guard.demo_mode || guard.lights.is_empty() || guard.is_refreshing || guard.is_scanning {
+                let interval = state
+                    .lock()
+                    .expect("app state lock poisoned")
+                    .settings
+                    .refresh_interval_secs();
+                std::thread::sleep(Duration::from_secs(interval));
+                if app.get_webview_window(MAIN_WINDOW).is_none() {
                     continue;
                 }
-                let interval = guard.settings.refresh_interval_secs();
-                if elapsed_secs >= interval {
-                    elapsed_secs = 0;
-                    guard.is_refreshing = true;
-                    let targets = guard.lights.iter().map(AppState::target_for).collect();
-                    guard.engine.send(Command::RefreshAll(targets));
+                let mut guard = state.lock().expect("app state lock poisoned");
+                if guard.demo_mode
+                    || guard.lights.is_empty()
+                    || guard.is_refreshing
+                    || guard.is_scanning
+                {
+                    continue;
                 }
+                guard.is_refreshing = true;
+                let targets = guard.lights.iter().map(AppState::target_for).collect();
+                guard.engine.send(Command::RefreshAll(targets));
             }
         })
         .expect("failed to spawn limelight-refresh-loop");
+}
+
+/// Runs the MCP server on stdin/stdout instead of the app (`zuri --mcp`).
+pub fn run_mcp() {
+    mcp::run();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -900,11 +1097,19 @@ pub fn run() {
     };
 
     let events_rx = engine.take_events();
+    let mut cast_state = cast::CastState::new(limelight_cast::CastController::spawn());
+    let cast_rx = cast_state.take_events();
+    let mut fan_controller = limelight_atomberg::FanController::spawn();
+    let fans_rx = fan_controller.take_events();
     let selected_ip = lights.first().map(|l| l.ip_address.clone());
+    let start_hidden = std::env::args().any(|arg| arg == HIDDEN_ARG);
+    let (automations_tx, automations_rx) = std::sync::mpsc::channel();
 
     let shared = Arc::new(Mutex::new(AppState {
         demo_mode,
+        demo_locked: demo_mode,
         lights,
+        real_lights: Vec::new(),
         settings: AppSettings::default(),
         selected_ip,
         is_scanning: false,
@@ -913,17 +1118,36 @@ pub fn run() {
         engine,
         window_effects: NativeWindowEffects,
         notifier: NativeNotifier,
+        cast: cast_state,
+        fans: fan_controller,
+        start_with_os: false,
+        automations_changed: automations_tx,
     }));
 
     let state_for_setup = shared.clone();
-    let state_for_close = shared.clone();
+
+    let state_for_exit = shared.clone();
+    let state_for_second = shared.clone();
 
     tauri::Builder::default()
+        // One Zuri at a time: a second launch (Start menu while it sits in the tray)
+        // opens the running one's window instead of a second tray icon and scheduler.
+        .plugin(tauri_plugin_single_instance::init(move |app, _args, _cwd| {
+            show_main_window(app, &state_for_second);
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![HIDDEN_ARG]),
+        ))
         .manage(SharedState(shared))
         .setup(move |app| {
-            if let Some(win) = app.get_webview_window("main") {
-                let guard = state_for_setup.lock().expect("app state lock poisoned");
-                guard.apply_acrylic(&win);
+            let start_with_os = app.autolaunch().is_enabled().unwrap_or(false);
+            state_for_setup
+                .lock()
+                .expect("app state lock poisoned")
+                .start_with_os = start_with_os;
+            if !start_hidden {
+                show_main_window(app.handle(), &state_for_setup);
             }
             if let Err(err) = setup_tray(app.handle(), state_for_setup.clone()) {
                 tracing::debug!("tray setup unavailable: {err}");
@@ -932,21 +1156,21 @@ pub fn run() {
                 spawn_event_bridge(app.handle().clone(), state_for_setup.clone(), rx);
             }
             if !demo_mode {
-                spawn_refresh_loop(state_for_setup.clone());
+                spawn_refresh_loop(app.handle().clone(), state_for_setup.clone());
+            }
+            automations::spawn_scheduler(
+                app.handle().clone(),
+                state_for_setup.clone(),
+                automations_rx,
+            );
+            if let Some(rx) = cast_rx {
+                cast::spawn_bridge(app.handle().clone(), state_for_setup.clone(), rx);
+            }
+            cast::spawn_rediscovery(app.handle().clone(), state_for_setup.clone());
+            if let Some(rx) = fans_rx {
+                fans::spawn_bridge(app.handle().clone(), state_for_setup.clone(), rx);
             }
             Ok(())
-        })
-        .on_window_event(move |window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let minimize_to_tray = state_for_close
-                    .lock()
-                    .map(|g| g.settings.minimize_to_tray)
-                    .unwrap_or(false);
-                if minimize_to_tray {
-                    api.prevent_close();
-                    let _ = window.hide();
-                }
-            }
         })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
@@ -974,9 +1198,27 @@ pub fn run() {
             toggle_maximize_window,
             is_window_maximized,
             close_window,
+            cast::cast_search,
+            cast::cast_toggle,
+            cast::cast_stop,
+            fans::fan_command,
+            automations::save_automation,
+            automations::delete_automation,
+            automations::run_automation,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Limelight Tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building Zuri")
+        .run(move |_app, event| {
+            // The last window closed (code None, not an explicit quit): stay in the tray.
+            if let RunEvent::ExitRequested { code: None, api, .. } = event
+                && state_for_exit
+                    .lock()
+                    .map(|g| g.settings.minimize_to_tray)
+                    .unwrap_or(false)
+            {
+                api.prevent_exit();
+            }
+        });
 }
 
 #[cfg(test)]
@@ -987,7 +1229,9 @@ mod tests {
     fn demo_snapshot_contains_6_lights_33_scenes_and_12_icons() {
         let state = AppState {
             demo_mode: true,
+            demo_locked: true,
             lights: demo::sample_lights(),
+            real_lights: Vec::new(),
             settings: AppSettings::default(),
             selected_ip: Some("192.168.1.42".to_owned()),
             is_scanning: false,
@@ -996,11 +1240,59 @@ mod tests {
             engine: LightEngine::detached(),
             window_effects: NativeWindowEffects,
             notifier: NativeNotifier,
+            cast: cast::CastState::new(limelight_cast::CastController::spawn()),
+            fans: limelight_atomberg::FanController::spawn(),
+            start_with_os: false,
+            automations_changed: std::sync::mpsc::channel().0,
         };
         let snap = state.snapshot();
+        assert!(snap.demo_locked);
         assert_eq!(snap.lights.len(), 6);
         assert_eq!(snap.scenes.len(), 33);
         assert_eq!(snap.icon_kinds.len(), 12);
         assert!(snap.demo_mode);
+    }
+
+    #[test]
+    fn runtime_demo_switch_parks_and_restores_real_lights() {
+        let real = SmartLight {
+            ip_address: "10.0.0.9".to_owned(),
+            custom_name: "Real lamp".to_owned(),
+            ..Default::default()
+        };
+        let mut state = AppState {
+            demo_mode: false,
+            demo_locked: false,
+            lights: vec![real.clone()],
+            real_lights: Vec::new(),
+            settings: AppSettings::default(),
+            selected_ip: Some(real.ip_address.clone()),
+            is_scanning: false,
+            is_refreshing: false,
+            status_message: None,
+            engine: LightEngine::detached(),
+            window_effects: NativeWindowEffects,
+            notifier: NativeNotifier,
+            cast: cast::CastState::new(limelight_cast::CastController::spawn()),
+            fans: limelight_atomberg::FanController::spawn(),
+            start_with_os: false,
+            automations_changed: std::sync::mpsc::channel().0,
+        };
+        assert!(!AppSettings::default().demo_mode);
+
+        state.set_demo(true);
+        assert!(state.demo_mode);
+        assert_eq!(state.lights.len(), 6);
+        assert_eq!(state.real_lights, vec![real.clone()]);
+
+        state.set_demo(false);
+        assert!(!state.demo_mode);
+        assert_eq!(state.lights, vec![real.clone()]);
+        assert_eq!(state.selected_ip.as_deref(), Some("10.0.0.9"));
+
+        state.demo_locked = true;
+        state.demo_mode = true;
+        state.set_demo(false);
+        assert!(state.demo_mode, "--demo cannot be switched off");
     }
 }

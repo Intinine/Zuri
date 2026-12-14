@@ -1,6 +1,13 @@
 export type LightMode = "White" | "Temperature" | "Color" | "Scene";
 export type ThemeMode = "Dark" | "Light" | "System";
-export type NavTab = "lights" | "automations" | "discover" | "settings";
+export type NavTab = "devices" | "automations" | "settings";
+
+/** What the right-hand side of the Devices tab shows. */
+export type DeviceSelection =
+  | { kind: "light"; id: string }
+  | { kind: "fan"; id: string }
+  | { kind: "cast"; id: string }
+  | { kind: "add" };
 
 export interface Rgb {
   r: number;
@@ -39,6 +46,12 @@ export interface SettingsDto {
   accentTintEnabled: boolean;
   rooms: string[];
   customPresets: Rgb[];
+  demoMode: boolean;
+  /** Closing the window keeps Zuri running in the tray. */
+  minimizeToTray: boolean;
+  /** Zuri starts in the tray when you sign in. */
+  startWithOs: boolean;
+  automations: Automation[];
 }
 
 export interface SettingsPatch {
@@ -47,6 +60,9 @@ export interface SettingsPatch {
   windowOpacity?: number;
   accentColor?: Rgb;
   accentTintEnabled?: boolean;
+  demoMode?: boolean;
+  minimizeToTray?: boolean;
+  startWithOs?: boolean;
 }
 
 export interface SceneDto {
@@ -71,6 +87,90 @@ export interface AppSnapshot {
   isRefreshing: boolean;
   statusMessage: string | null;
   demoMode: boolean;
+  demoLocked: boolean;
   scenes: SceneDto[];
   iconKinds: IconMetaDto[];
+  cast: CastDto;
+  fans: FansDto;
+}
+
+export type CastKind = "speaker" | "tv" | "group";
+
+export interface CastDeviceDto {
+  id: string;
+  name: string;
+  model: string;
+  kind: CastKind;
+  ip: string;
+}
+
+export interface CastDto {
+  devices: CastDeviceDto[];
+  activeId: string | null;
+  connectingId: string | null;
+  isSearching: boolean;
+  message: string | null;
+}
+
+export type FanLightMode = "warm" | "cool" | "daylight";
+
+export interface FanStateDto {
+  power: boolean;
+  speed: number;
+  sleep: boolean;
+  led: boolean;
+  timerHours: number;
+  timerElapsedMins: number;
+  brightness: number;
+  lightMode: FanLightMode | null;
+}
+
+export interface FanDto {
+  id: string;
+  name: string;
+  series: string;
+  ip: string;
+  online: boolean;
+  dimmable: boolean;
+  lightModes: boolean;
+  state: FanStateDto | null;
+}
+
+export interface FansDto {
+  fans: FanDto[];
+  error: string | null;
+}
+
+/** Mirrors the Rust `FanCommand`; timer values 0..4 mean off, 1, 2, 3 and 6 hours. */
+export type FanCommand =
+  | { kind: "power"; value: boolean }
+  | { kind: "speed"; value: number }
+  | { kind: "sleep"; value: boolean }
+  | { kind: "led"; value: boolean }
+  | { kind: "timer"; value: number }
+  | { kind: "brightness"; value: number }
+  | { kind: "lightMode"; value: FanLightMode };
+
+/** Mirrors the Rust `LightScope`: a light is named by its MAC (or IP when unknown). */
+export type LightScope =
+  | { kind: "all" }
+  | { kind: "room"; value: string }
+  | { kind: "light"; value: string };
+
+/** Mirrors the Rust `AutomationAction`. */
+export type AutomationAction =
+  | { kind: "lights"; scope: LightScope; power: boolean; brightness: number | null; kelvin: number | null }
+  | { kind: "fan"; id: string; power: boolean; speed: number | null }
+  | { kind: "castStart"; deviceId: string }
+  | { kind: "castStop" };
+
+export interface Automation {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Local time, minutes after midnight. */
+  minuteOfDay: number;
+  /** Bit 0 is Monday, bit 6 Sunday. */
+  days: number;
+  actions: AutomationAction[];
 }

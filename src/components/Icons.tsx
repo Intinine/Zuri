@@ -25,7 +25,15 @@ export type IconName =
   | "chevron"
   | "more"
   | "sun"
-  | "check";
+  | "check"
+  | "cast"
+  | "speaker"
+  | "stop"
+  | "fan"
+  | "moon"
+  | "timer"
+  | "tv"
+  | "speakers";
 
 interface IconProps {
   name: IconName | string;
@@ -41,6 +49,8 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     className: `block shrink-0 ${className}`,
+    "aria-hidden": true,
+    focusable: false,
   };
 
   switch (name) {
@@ -248,6 +258,70 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
       return (
         <svg {...common}>
           <path d="M20 6 9 17l-5-5" />
+        </svg>
+      );
+    case "cast":
+      return (
+        <svg {...common}>
+          <path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
+          <path d="M2 12a9 9 0 0 1 8 8" />
+          <path d="M2 16a5 5 0 0 1 4 4" />
+          <line x1="2" x2="2.01" y1="20" y2="20" />
+        </svg>
+      );
+    case "speaker":
+      return (
+        <svg {...common}>
+          <rect width="16" height="20" x="4" y="2" rx="2" />
+          <path d="M12 6h.01" />
+          <circle cx="12" cy="14" r="4" />
+          <path d="M12 14h.01" />
+        </svg>
+      );
+    case "fan":
+      return (
+        <svg {...common}>
+          <path d="M10.8 11.2C9.3 9.4 8 7.6 8.6 5.4 9.3 3 12.4 2.6 13.6 4.4c1.2 1.8.5 4.3-1 6" />
+          <path d="M12.9 12.6c2.3-.4 4.5-.6 6.1 1 1.8 1.8.6 4.7-1.6 4.8-2.2.2-4-1.6-4.6-3.4" />
+          <path d="M11.2 13.6c-.8 2.2-1.8 4.2-4 4.8-2.4.6-4.3-1.9-3.3-3.8 1-2 3.5-2.6 5.4-2.3" />
+          <circle cx="12" cy="12" r="1.6" />
+        </svg>
+      );
+    case "moon":
+      return (
+        <svg {...common}>
+          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+        </svg>
+      );
+    case "timer":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 1.5" />
+          <path d="M10 2h4" />
+        </svg>
+      );
+    case "tv":
+      return (
+        <svg {...common}>
+          <rect width="20" height="14" x="2" y="3" rx="2" />
+          <path d="M8 21h8" />
+          <path d="M12 17v4" />
+        </svg>
+      );
+    case "speakers":
+      return (
+        <svg {...common}>
+          <rect width="10" height="16" x="2" y="5" rx="2" />
+          <circle cx="7" cy="14" r="2.5" />
+          <path d="M14 7.5V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+          <path d="M18 7h.01" />
+        </svg>
+      );
+    case "stop":
+      return (
+        <svg {...common}>
+          <rect width="12" height="12" x="6" y="6" rx="2.5" />
         </svg>
       );
     case "Bulb":

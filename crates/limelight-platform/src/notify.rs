@@ -13,7 +13,7 @@ impl Notifier for NativeNotifier {
         // Deliver off the UI thread so D-Bus / WinRT toast calls never block rendering.
         std::thread::spawn(move || {
             let res = notify_rust::Notification::new()
-                .appname("Limelight")
+                .appname("Zuri")
                 .summary(&title)
                 .body(&body)
                 .show();

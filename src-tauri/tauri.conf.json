@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Limelight",
+  "productName": "Zuri",
   "version": "2.0.0",
   "identifier": "io.limelight.desktop",
   "build": {
@@ -14,7 +14,8 @@
     "windows": [
       {
         "label": "main",
-        "title": "Limelight",
+        "create": false,
+        "title": "Zuri",
         "width": 920,
         "height": 640,
         "minWidth": 760,
@@ -27,7 +28,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "devCsp": null
     }
   },
   "bundle": {

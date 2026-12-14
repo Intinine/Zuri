@@ -11,10 +11,9 @@ interface BottomNavBarProps {
 }
 
 const TABS: { id: NavTab; label: string; icon: IconName; shortcut: string }[] = [
-  { id: "lights", label: "Lights", icon: "Bulb", shortcut: "1" },
+  { id: "devices", label: "Devices", icon: "Bulb", shortcut: "1" },
   { id: "automations", label: "Automations", icon: "sparkles", shortcut: "2" },
-  { id: "discover", label: "Add Device", icon: "plus", shortcut: "3" },
-  { id: "settings", label: "Settings", icon: "sliders", shortcut: "4" },
+  { id: "settings", label: "Settings", icon: "sliders", shortcut: "3" },
 ];
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({
@@ -46,13 +45,13 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     >
       <nav
         aria-label="Primary navigation"
-        className={`pointer-events-auto relative max-w-full p-1.5 rounded-2xl border backdrop-blur-xl shadow-lg transition-colors ${
+        className={`pointer-events-auto relative max-w-full p-2 rounded-[20px] border backdrop-blur-xl shadow-lg transition-colors ${
           isLight
             ? "bg-white/86 border-black/[0.12] shadow-black/[0.10]"
             : "bg-[#181920]/84 border-white/[0.16] shadow-black/45"
         }`}
       >
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -67,19 +66,24 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                     ? { backgroundColor: pillBg, color: pillInk }
                     : { backgroundColor: "transparent" }
                 }
-                className={`group/nav relative h-[36px] flex items-center justify-center rounded-xl transition-[background-color,color,padding] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none cursor-pointer ${
+                className={`group/nav press relative h-[40px] flex items-center justify-center rounded-[14px] transition-[background-color,color,padding,transform] duration-[var(--dur-slow)] ease-[var(--ease-spring-soft)] cursor-pointer ${
                   isActive
-                    ? "px-3.5 shadow-sm font-semibold"
+                    ? "px-4 shadow-sm font-semibold"
                     : isLight
-                      ? "px-2.5 text-[#141418]/78 hover:text-[#141418] hover:bg-black/[0.06]"
-                      : "px-2.5 text-white/80 hover:text-white hover:bg-white/[0.08]"
+                      ? "px-3 text-[#141418]/78 hover:text-[#141418] hover:bg-black/[0.06]"
+                      : "px-3 text-white/80 hover:text-white hover:bg-white/[0.08]"
                 }`}
               >
-                <Icon name={tab.icon} className="w-[17px] h-[17px] shrink-0" />
+                <Icon
+                  name={tab.icon}
+                  className={`w-[18px] h-[18px] shrink-0 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
+                    isActive ? "scale-110" : "group-hover/nav:-rotate-6 group-hover/nav:scale-105"
+                  }`}
+                />
                 <span
-                  className={`grid transition-[grid-template-columns,opacity,margin] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  className={`grid transition-[grid-template-columns,opacity,margin] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
                     isActive
-                      ? "grid-cols-[1fr] opacity-100 ml-1.5"
+                      ? "grid-cols-[1fr] opacity-100 ml-2"
                       : "grid-cols-[0fr] opacity-0 ml-0"
                   }`}
                 >

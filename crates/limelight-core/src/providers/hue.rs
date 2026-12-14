@@ -2,7 +2,8 @@ use super::{BoxFuture, LightProvider};
 use crate::color::Rgb;
 use crate::model::{LightMode, LightProtocol, SmartLight};
 use serde_json::Value;
-use std::time::Duration;
+use std::net::Ipv4Addr;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
 pub struct HueProvider {
@@ -29,30 +30,14 @@ impl LightProvider for HueProvider {
     }
 
     fn discover(&self, timeout: Duration) -> BoxFuture<'_, Vec<SmartLight>> {
+        // Local mDNS only: bridges advertise `_hue._tcp`, so discovery never leaves the LAN.
         Box::pin(async move {
-            let Ok(Ok(resp)) = tokio::time::timeout(
-                timeout,
-                self.client.get("https://discovery.meethue.com/").send(),
-            )
-            .await
-            else {
-                return Vec::new();
-            };
-
-            if !resp.status().is_success() {
-                return Vec::new();
-            }
-
-            let Ok(items) = resp.json::<Vec<Value>>().await else {
-                return Vec::new();
-            };
-
+            let ips = tokio::task::spawn_blocking(move || browse_hue_bridges(timeout))
+                .await
+                .unwrap_or_default();
             let mut bridges = Vec::new();
-            for item in items {
-                if let Some(ip) = item.get("internalipaddress").and_then(Value::as_str)
-                    && !ip.trim().is_empty()
-                    && let Some(bridge) = self.query_device(ip).await
-                {
+            for ip in ips {
+                if let Some(bridge) = self.query_device(&ip.to_string()).await {
                     bridges.push(bridge);
                 }
             }
@@ -77,7 +62,7 @@ impl LightProvider for HueProvider {
         })
     }
 
-    // Hue bridge light control requires CLIP API pairing/username, not yet provisioned in Limelight.
+    // Hue bridge light control requires CLIP API pairing/username, not yet provisioned in Zuri.
     fn set_state<'a>(&'a self, _ip: &'a str, _is_on: bool) -> BoxFuture<'a, bool> {
         Box::pin(async { false })
     }
@@ -114,6 +99,31 @@ impl LightProvider for HueProvider {
     fn reboot_light<'a>(&'a self, _ip: &'a str) -> BoxFuture<'a, bool> {
         Box::pin(async { false })
     }
+}
+
+fn browse_hue_bridges(timeout: Duration) -> Vec<Ipv4Addr> {
+    let Ok(daemon) = mdns_sd::ServiceDaemon::new() else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    if let Ok(rx) = daemon.browse("_hue._tcp.local.") {
+        let deadline = Instant::now() + timeout;
+        while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+            match rx.recv_timeout(left) {
+                Ok(mdns_sd::ServiceEvent::ServiceResolved(svc)) => {
+                    for ip in svc.get_addresses_v4() {
+                        if !found.contains(&ip) {
+                            found.push(ip);
+                        }
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+    }
+    let _ = daemon.shutdown();
+    found
 }
 
 pub fn parse_hue_bridge_config(doc: &Value, ip: &str) -> Option<SmartLight> {

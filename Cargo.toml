@@ -3,6 +3,8 @@ resolver = "2"
 members = [
     "crates/limelight-core",
     "crates/limelight-platform",
+    "crates/limelight-cast",
+    "crates/limelight-atomberg",
     "src-tauri",
 ]
 
@@ -10,12 +12,14 @@ members = [
 version = "2.0.0"
 edition = "2024"
 license = "MIT"
-authors = ["Limelight Contributors"]
+authors = ["Zuri Contributors"]
 description = "Cross-platform universal smart lighting controller built with Tauri, React, Tailwind CSS, and Rust"
 
 [workspace.dependencies]
 limelight-core = { path = "crates/limelight-core" }
 limelight-platform = { path = "crates/limelight-platform" }
+limelight-cast = { path = "crates/limelight-cast" }
+limelight-atomberg = { path = "crates/limelight-atomberg" }
 
 tokio = { version = "1.54", features = ["rt-multi-thread", "sync", "time", "macros", "net", "fs", "io-util"] }
 serde = { version = "1.0", features = ["derive"] }
@@ -30,6 +34,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 directories = "6.0"
 notify-rust = "4.19"
 raw-window-handle = "0.6"
+mdns-sd = { version = "0.22", default-features = false }
 
 [profile.release]
 lto = "thin"

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capabilities for Limelight",
+  "description": "Default capabilities for Zuri",
   "windows": ["main"],
   "permissions": [
     "core:default",
