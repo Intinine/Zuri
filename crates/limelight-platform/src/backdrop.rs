@@ -12,15 +12,26 @@ pub trait WindowEffects: Send + Sync {
         dark_mode: bool,
     );
     fn system_reduces_transparency(&self) -> bool;
+
+    /// Follows a resize or a change of display scale (macOS redraws its
+    /// wgpu backdrop). Main thread only.
+    fn window_resized(&self) {}
+
+    /// Lets GPU resources go while the window is hidden (macOS). Main thread only.
+    fn window_hidden(&self) {}
+
+    /// Brings GPU resources back once the window shows again. Main thread only.
+    fn window_shown(&self) {}
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct NativeWindowEffects;
 
 impl WindowEffects for NativeWindowEffects {
     fn apply_theme(&self, window: &dyn HasWindowHandle, dark_mode: bool) {
         #[cfg(target_os = "windows")]
         windows_impl::apply_dwm_attributes(window, dark_mode);
+        // macOS takes the theme with the backdrop in `apply_acrylic`.
         #[cfg(not(target_os = "windows"))]
         let _ = (window, dark_mode);
     }
@@ -35,7 +46,12 @@ impl WindowEffects for NativeWindowEffects {
     ) {
         #[cfg(target_os = "windows")]
         windows_impl::apply_acrylic(window, transparency_enabled, opacity, tint_rgb, dark_mode);
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(target_os = "macos")]
+        {
+            let vibrant = transparency_enabled && !crate::macos::reduces_transparency();
+            crate::macos::apply(window, vibrant, opacity.clamp(0.0, 0.90), tint_rgb, dark_mode);
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
         let _ = (window, transparency_enabled, opacity, tint_rgb, dark_mode);
     }
 
@@ -44,10 +60,29 @@ impl WindowEffects for NativeWindowEffects {
         {
             windows_impl::reduces_transparency()
         }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(target_os = "macos")]
+        {
+            crate::macos::reduces_transparency()
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
         {
             false
         }
+    }
+
+    fn window_resized(&self) {
+        #[cfg(target_os = "macos")]
+        crate::macos::resized();
+    }
+
+    fn window_hidden(&self) {
+        #[cfg(target_os = "macos")]
+        crate::macos::release_gpu();
+    }
+
+    fn window_shown(&self) {
+        #[cfg(target_os = "macos")]
+        crate::macos::restore_gpu();
     }
 }
 

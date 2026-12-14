@@ -1,4 +1,5 @@
 import React from "react";
+import { isMac } from "../lib/platform";
 
 interface TitleBarProps {
   isLight: boolean;
@@ -18,6 +19,19 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   const ctrlBase = isLight
     ? "text-[#141418]/75 hover:bg-black/[0.08] hover:text-[#141418]"
     : "text-white/80 hover:bg-white/[0.11] hover:text-white";
+
+  if (isMac) {
+    // macOS draws its own traffic lights over this header (titleBarStyle
+    // "Overlay" in tauri.macos.conf.json); the bar only gives them room and
+    // moves the window. Double-click follows the system's zoom setting.
+    return (
+      <div
+        data-tauri-drag-region
+        onDoubleClick={onToggleMaximize}
+        className="h-[38px] w-full shrink-0 select-none"
+      />
+    );
+  }
 
   return (
     <div

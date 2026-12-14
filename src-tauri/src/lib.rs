@@ -198,13 +198,15 @@ fn apply_backdrop(effects: &NativeWindowEffects, settings: &AppSettings, window:
         } else {
             base
         };
-        effects.apply_acrylic(
-            window,
-            settings.transparency_enabled,
-            settings.window_opacity as f32,
-            tint_rgb,
-            dark_mode,
-        );
+        let transparency_enabled = settings.transparency_enabled;
+        let opacity = settings.window_opacity as f32;
+        let effects = *effects;
+        // AppKit views and the Metal layer behind the macOS backdrop are
+        // main-thread only, and this is called from the event bridge too.
+        let target = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            effects.apply_acrylic(&target, transparency_enabled, opacity, tint_rgb, dark_mode);
+        });
     }
 }
 
@@ -717,6 +719,7 @@ fn show_main_window(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();
+        NativeWindowEffects.window_shown();
         return;
     }
     // Building a window from inside a tray or menu event handler can deadlock on
@@ -1172,6 +1175,17 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_window_event(move |_window, event| match event {
+            // Window events arrive on the main thread, where the macOS
+            // backdrop redraws at the new size.
+            tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => {
+                NativeWindowEffects.window_resized();
+            }
+            tauri::WindowEvent::Destroyed => {
+                NativeWindowEffects.window_hidden();
+            }
+            _ => {}
+        })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             select_light,
@@ -1207,8 +1221,8 @@ pub fn run() {
             automations::run_automation,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Zuri")
-        .run(move |_app, event| {
+        .expect("error while building ZURI")
+        .run(move |app, event| {
             // The last window closed (code None, not an explicit quit): stay in the tray.
             if let RunEvent::ExitRequested { code: None, api, .. } = event
                 && state_for_exit
@@ -1218,6 +1232,17 @@ pub fn run() {
             {
                 api.prevent_exit();
             }
+            // Clicking the Dock icon while the window is in the tray.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                show_main_window(app, &state_for_exit);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = app;
         });
 }
 

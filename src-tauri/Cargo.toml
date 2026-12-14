@@ -25,7 +25,8 @@ limelight-core.workspace = true
 limelight-platform.workspace = true
 limelight-cast.workspace = true
 limelight-atomberg.workspace = true
-tauri = { version = "2", features = ["tray-icon"] }
+# macos-private-api: a transparent WKWebView over the macOS backdrop.
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tokio = { workspace = true, features = ["io-std"] }
 serde.workspace = true
 serde_json.workspace = true
