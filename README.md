@@ -1,6 +1,6 @@
-# Zuri — Local Smart Home Control (Tauri + Rust)
+# ZURI — Local Smart Home Control (Tauri + Rust)
 
-**Zuri** (formerly Limelight) is a cross-platform desktop application built with **Tauri v2**, **React**, **TypeScript**, **Tailwind CSS**, and **Rust** (`tokio`) to discover and control smart lights and cast laptop audio to Google Cast speakers over the local network with zero cloud accounts or subscription keys.
+**ZURI** (formerly Limelight) is a cross-platform desktop application built with **Tauri v2**, **React**, **TypeScript**, **Tailwind CSS**, and **Rust** (`tokio`) to discover and control smart lights and cast laptop audio to Google Cast speakers over the local network with zero cloud accounts or subscription keys.
 
 ---
 
@@ -9,7 +9,7 @@
 | Component | Purpose |
 |---|---|
 | [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend preserving the translucent Acrylic UI: room-grouped device tiles with short-click toggle & long-press inspect, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
-| [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray (closing frees the webview, so Zuri idles at a few tens of MB), start at sign-in, the automation scheduler, the refresh loop (paused while in the tray), and live Acrylic backdrop updates. |
+| [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray (closing frees the webview, so ZURI idles at a few tens of MB), start at sign-in, the automation scheduler, the refresh loop (paused while in the tray), and live Acrylic backdrop updates. |
 | [`crates/limelight-core`](crates/limelight-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
 | [`crates/limelight-platform`](crates/limelight-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |
 | [`crates/limelight-cast`](crates/limelight-cast/Cargo.toml) | Casts the laptop's system audio (WASAPI loopback, never the microphone) to Google Cast speakers: mDNS discovery, Cast v2 over TLS, and a per-session stream server only the chosen speaker can reach. |
@@ -35,7 +35,7 @@
 
 ## Let AI agents control your devices (MCP)
 
-The app's executable doubles as an MCP server: run it with `--mcp` and it speaks JSON-RPC on stdin/stdout. It opens no port for agents and never changes the app's saved devices. It only addresses devices saved in Zuri or found on your network, never an address an agent makes up.
+The app's executable doubles as an MCP server: run it with `--mcp` and it speaks JSON-RPC on stdin/stdout. It opens no port for agents and never changes the app's saved devices. It only addresses devices saved in ZURI or found on your network, never an address an agent makes up.
 
 Tools: `list_devices`, `discover_devices`, `get_light_state`, `set_light` (one light or a whole room), `control_fan`, `cast_audio`, `stop_casting`.
 
@@ -61,7 +61,7 @@ claude mcp add --scope user zuri -- "D:\VSCode\limelight\target\debug\limelight.
 
 Things to know:
 
-- Audio an agent casts plays until it calls `stop_casting` or the agent app closes the server. The Zuri window doesn't show casts an agent started, and the reverse.
+- Audio an agent casts plays until it calls `stop_casting` or the agent app closes the server. The ZURI window doesn't show casts an agent started, and the reverse.
 - Changes an agent makes to lights and fans show up in the window at its next refresh.
 
 ---
@@ -71,8 +71,8 @@ Things to know:
 Three tabs: **Devices**, **Automations** and **Settings**.
 
 - **Devices** lists everything in one place: lights grouped by room, then fans, then speakers and TVs. Tap a tile's round button to switch it (or start/stop casting); tap the rest of the tile to open its controls on the right. **Add device** scans for lights and Cast devices or adds a light by IP. Fans appear on their own.
-- **Automations** run at a time of day on chosen weekdays: lights (all, a room, or one light) on/off with optional brightness and white temperature, fans on/off with optional speed, cast to a speaker or TV, or stop casting. They run while Zuri is open or in the tray; ones missed while the laptop slept are skipped rather than run late. **Run now** tries one immediately.
-- **Settings → Background**: *Keep running in the tray* (on by default for new installs) and *Start when you sign in*, which launches Zuri hidden in the tray (`--hidden`).
+- **Automations** run at a time of day on chosen weekdays: lights (all, a room, or one light) on/off with optional brightness and white temperature, fans on/off with optional speed, cast to a speaker or TV, or stop casting. They run while ZURI is open or in the tray; ones missed while the laptop slept are skipped rather than run late. **Run now** tries one immediately.
+- **Settings → Background**: *Keep running in the tray* (on by default for new installs) and *Start when you sign in*, which launches ZURI hidden in the tray (`--hidden`).
 
 ## Build, Test & Demo Mode
 
