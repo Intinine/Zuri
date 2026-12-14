@@ -1,0 +1,16 @@
+{
+  "name": "zuri",
+  "owner": {
+    "name": "Intinine"
+  },
+  "metadata": {
+    "description": "Local smart home control for Claude: lights, fans and audio casting over your LAN."
+  },
+  "plugins": [
+    {
+      "name": "zuri",
+      "source": "./",
+      "description": "Control WiZ, Yeelight, LIFX, WLED and Hue lights, Atomberg fans and Google Cast audio on your local network through the ZURI app's MCP server."
+    }
+  ]
+}

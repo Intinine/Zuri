@@ -39,6 +39,19 @@ The app's executable doubles as an MCP server: run it with `--mcp` and it speaks
 
 Tools: `list_devices`, `discover_devices`, `get_light_state`, `set_light` (one light or a whole room), `control_fan`, `cast_audio`, `stop_casting`.
 
+**Claude plugin (Claude Code and the Claude desktop app)**
+
+This repository is also a Claude plugin marketplace. Install ZURI first, then add the marketplace and install the `zuri` plugin:
+
+```sh
+claude plugin marketplace add Intinine/Zuri
+claude plugin install zuri@zuri
+```
+
+In the Claude desktop app, use **Add marketplace** with `Intinine/Zuri` instead. The plugin finds the installed app on its own (on Windows under `%LOCALAPPDATA%\ZURI` or `Program Files\ZURI`, on macOS in `/Applications/ZURI.app`) or a local `target/release` / `target/debug` build. To point it somewhere else, set `ZURI_BIN` to the full path of the executable. The launcher needs Node.js on your `PATH`.
+
+**Manual setup**
+
 Use the full path to your `limelight.exe` (after `cargo build -p limelight-tauri` it is `target\debug\limelight.exe`).
 
 **Claude Code**
