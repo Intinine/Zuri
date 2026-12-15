@@ -37,7 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -137,12 +137,16 @@ fun SystemBars(ground: Color) {
     val view = LocalView.current
     if (view.isInEditMode) return
     val light = ground.luminance() > 0.4f
-    SideEffect {
-        val window = (view.context as? Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
+    DisposableEffect(view, light) {
+        val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = bars?.isAppearanceLightStatusBars
+        fun show(light: Boolean) {
+            bars?.isAppearanceLightStatusBars = light
+            bars?.isAppearanceLightNavigationBars = light
         }
+        show(light)
+        // A closing detail screen gives the bars back to the screen under it.
+        onDispose { if (before != null) show(before) }
     }
 }
 
