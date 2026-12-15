@@ -46,6 +46,7 @@ import io.github.itisnotkeshav.zuri.ui.DetailBar
 import io.github.itisnotkeshav.zuri.ui.HueBrush
 import io.github.itisnotkeshav.zuri.ui.LevelSlider
 import io.github.itisnotkeshav.zuri.ui.LocalEnv
+import io.github.itisnotkeshav.zuri.ui.Presence
 import io.github.itisnotkeshav.zuri.ui.Note
 import io.github.itisnotkeshav.zuri.ui.Rule
 import io.github.itisnotkeshav.zuri.ui.Segmented
@@ -133,12 +134,12 @@ fun LightScreen(l: SmartLight, s: UiState) {
         }
     }
 
-    if (editing) EditLightDialog(l, s) { editing = false }
-    if (more) ZDialog(l.displayName, { more = false }) {
+    Presence(editing) { EditLightDialog(l, s) { editing = false } }
+    Presence(more) { ZDialog(l.displayName, { more = false }) {
         Text("Rebooting takes the light offline for a few seconds. Removing forgets it until the next scan.", style = Z.type.body, color = Z.c.ink2)
         ZButton("Reboot", { hub.reboot(ip); more = false }, Modifier.fillMaxWidth(), tone = Tone.Secondary, icon = "rotate")
         ZButton("Remove light", { more = false; hub.removeLight(ip); env.nav.back() }, Modifier.fillMaxWidth(), tone = Tone.Danger, icon = "trash")
-    }
+    } }
 }
 
 private val KelvinBrush = Brush.horizontalGradient((2000..6500 step 500).map { kelvinToRgb(it).toColor() })

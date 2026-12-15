@@ -1,13 +1,6 @@
 package io.github.itisnotkeshav.zuri.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -16,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,15 +46,29 @@ sealed interface Route {
     data class Group(val id: String?) : Route
 }
 
+/** A route on screen, and what was pressed to open it. It stays until it has closed ([Nav.gone]). */
+class OpenRoute(val route: Route, val origin: Origin?) {
+    var open by mutableStateOf(true)
+    val expansion = Expansion()
+}
+
 class Nav(initial: Section) {
     var section by mutableStateOf(initial)
-    val stack = mutableStateListOf<Route>()
-    fun go(r: Route) { stack += r }
+    val press = PressOrigin()
+    /** Bottom to top, including any that are still closing. */
+    val routes = mutableStateListOf<OpenRoute>()
+    val top: OpenRoute? get() = routes.lastOrNull { it.open }
+
+    fun go(r: Route) {
+        if (top?.route != r) routes += OpenRoute(r, press.current)
+    }
+
     fun back(): Boolean {
-        if (stack.isEmpty()) return false
-        stack.removeAt(stack.lastIndex)
+        (top ?: return false).open = false
         return true
     }
+
+    fun gone(r: OpenRoute) { routes -= r }
 }
 
 /** What screens need from outside Compose: the hub and the few things only the activity can do. */
@@ -86,7 +94,7 @@ fun ZuriRoot(env: Env) {
     val state by env.hub.state.collectAsStateWithLifecycle()
     val nav = env.nav
     ZuriTheme(state.settings.theme) {
-        CompositionLocalProvider(LocalEnv provides env) {
+        CompositionLocalProvider(LocalEnv provides env, LocalPressOrigin provides nav.press) {
             val pager = rememberPagerState(initialPage = nav.section.ordinal) { Section.entries.size }
             LaunchedEffect(pager.settledPage) { nav.section = Section.entries[pager.settledPage] }
             LaunchedEffect(nav.section) {
@@ -109,22 +117,15 @@ fun ZuriRoot(env: Env) {
                         }
                     }
                 }
-                AnimatedContent(
-                    targetState = nav.stack.lastOrNull(),
-                    transitionSpec = {
-                        val forward = (targetState != null && initialState == null) || nav.stack.size > 1 && targetState != null
-                        if (forward) {
-                            (slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(220))) togetherWith fadeOut(tween(160))
-                        } else {
-                            fadeIn(tween(200)) togetherWith (slideOutHorizontally(tween(280)) { it / 3 } + fadeOut(tween(220)))
-                        }
-                    },
-                    label = "route",
-                ) { r ->
-                    if (r != null) RouteScreen(r, state)
+                for (entry in nav.routes) key(entry) {
+                    LaunchedEffect(entry.open) {
+                        entry.expansion.animateTo(entry.open)
+                        if (!entry.open) nav.gone(entry)
+                    }
+                    Box(Modifier.fillMaxSize().expandFrom(entry.expansion, entry.origin)) { RouteScreen(entry, state) }
                 }
             }
-            BackHandler(enabled = nav.stack.isNotEmpty() || nav.section != Section.Devices) {
+            BackHandler(enabled = nav.top != null || nav.section != Section.Devices) {
                 if (!nav.back()) nav.section = Section.Devices
             }
         }
@@ -132,20 +133,20 @@ fun ZuriRoot(env: Env) {
 }
 
 @Composable
-private fun RouteScreen(r: Route, state: UiState) {
+private fun RouteScreen(entry: OpenRoute, state: UiState) {
     val nav = LocalEnv.current.nav
-    when (r) {
-        is Route.Light -> state.light(r.ip)?.let { LightScreen(it, state) } ?: Gone(nav)
-        is Route.Fan -> state.fan(r.id)?.let { FanScreen(it, state) } ?: Gone(nav)
-        is Route.Cast -> state.cast.devices.firstOrNull { it.id == r.id }?.let { CastScreen(it, state) } ?: Gone(nav)
+    when (val r = entry.route) {
+        is Route.Light -> state.light(r.ip)?.let { LightScreen(it, state) } ?: Gone(nav, entry)
+        is Route.Fan -> state.fan(r.id)?.let { FanScreen(it, state) } ?: Gone(nav, entry)
+        is Route.Cast -> state.cast.devices.firstOrNull { it.id == r.id }?.let { CastScreen(it, state) } ?: Gone(nav, entry)
         Route.Add -> AddDeviceScreen(state)
         is Route.Automation -> AutomationEditor(r.id, state)
         is Route.Group -> GroupEditor(r.id, state)
     }
 }
 
-/** The device behind a screen went away (removed, or demo switched off): close it. */
+/** The device behind a screen went away (removed, or demo switched off): drop it, there's nothing left to shrink. */
 @Composable
-private fun Gone(nav: Nav) {
-    LaunchedEffect(Unit) { nav.back() }
+private fun Gone(nav: Nav, entry: OpenRoute) {
+    LaunchedEffect(entry) { nav.gone(entry) }
 }

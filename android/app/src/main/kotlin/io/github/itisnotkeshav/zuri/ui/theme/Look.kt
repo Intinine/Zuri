@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import io.github.itisnotkeshav.zuri.core.ThemeId
+import io.github.itisnotkeshav.zuri.ui.opener
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -210,7 +211,7 @@ fun Panel(
     var m = modifier
     if (t.id == ThemeId.Revu) m = m.shadow(0.5.dp, shape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
     m = m.clip(shape).background(fill ?: t.colors.surface).border(t.shapes.border, t.colors.line, shape)
-    if (onClick != null) m = m.clickable(onClick = onClick)
+    if (onClick != null) m = m.opener(shape, onClick = onClick)
     Column(m, content = content)
 }
 
@@ -416,7 +417,7 @@ fun Tile(
             val palette = if (lit != null) posterPalette(fill) else t.colors
             WithPalette(palette.copy(ground = fill)) {
                 Column(
-                    modifier.clip(shape).background(fill).border(t.shapes.border, PosterInk, shape).clickable(onClick = onClick),
+                    modifier.clip(shape).background(fill).border(t.shapes.border, PosterInk, shape).opener(shape, onClick = onClick),
                     content = content,
                 )
             }
@@ -433,7 +434,7 @@ fun Tile(
                         )
                     }
                     .border(t.shapes.border, t.colors.line, shape)
-                    .clickable(onClick = onClick),
+                    .opener(shape, onClick = onClick),
                 content = content,
             )
         }
@@ -443,7 +444,7 @@ fun Tile(
                 .clip(shape)
                 .background(t.colors.surface)
                 .border(t.shapes.border, t.colors.line, shape)
-                .clickable(onClick = onClick),
+                .opener(shape, onClick = onClick),
             content = content,
         )
     }

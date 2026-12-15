@@ -38,8 +38,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
 import io.github.itisnotkeshav.zuri.core.ThemeId
 import io.github.itisnotkeshav.zuri.ui.theme.Panel
 import io.github.itisnotkeshav.zuri.ui.theme.Z
@@ -117,7 +121,7 @@ fun ZButton(
     }
     var m = modifier.heightIn(min = 46.dp).clip(shape).background(bg)
     if (tone == Tone.Secondary || tone == Tone.Danger) m = m.border(Z.shapes.border, if (tone == Tone.Danger) c.danger else c.line, shape)
-    m = m.clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp)
+    m = m.opener(shape, enabled, onClick).padding(horizontal = 18.dp, vertical = 12.dp)
     Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         val a = if (enabled) 1f else 0.4f
         if (icon != null) {
@@ -140,7 +144,7 @@ fun ZIconButton(icon: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
     var m = modifier.size(size).clip(shape).background(bg)
     if (tone == Tone.Secondary || tone == Tone.Danger) m = m.border(Z.shapes.border, if (tone == Tone.Danger) c.danger else c.line, shape)
-    Box(m.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(m.opener(shape, onClick = onClick), contentAlignment = Alignment.Center) {
         ZIcon(icon, fg, Modifier.rotate(rotate), size = size * 0.45f)
     }
 }
@@ -346,11 +350,17 @@ fun ZField(
     )
 }
 
-/** A centred dialog card. */
+/** A centred dialog card. Show it inside a [Presence] so it can close as well as open. */
 @Composable
 fun ZDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val expansion = LocalExpansion.current ?: error("ZDialog needs a Presence")
     Dialog(onDismissRequest = onDismiss) {
-        Panel(Modifier.fillMaxWidth(), fill = Z.c.surface.copy(alpha = 1f).compositeOver(Z.c.ground)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        LaunchedEffect(window, expansion) {
+            window?.setWindowAnimations(0) // ours replaces the system's
+            snapshotFlow { expansion.value }.collect { window?.setDimAmount(0.6f * it) }
+        }
+        Panel(Modifier.fillMaxWidth().expandFromCentre(expansion), fill = Z.c.surface.copy(alpha = 1f).compositeOver(Z.c.ground)) {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(title, style = Z.type.title.copy(fontSize = 22.sp), color = Z.c.ink)
                 content()
