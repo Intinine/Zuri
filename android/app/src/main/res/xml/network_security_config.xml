@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WLED and Hue bridges speak plain HTTP on the local network, and the Cast speaker fetches
+     the phone's audio stream over plain HTTP. Nothing here talks to the internet. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
