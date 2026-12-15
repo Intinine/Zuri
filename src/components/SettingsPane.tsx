@@ -11,6 +11,7 @@ interface SettingsPaneProps {
   settings: SettingsDto;
   /** Demo was forced with --demo on the command line, so the switch is fixed on. */
   demoLocked: boolean;
+  showBrand?: boolean;
   onUpdateSettings: (patch: SettingsPatch) => void;
   onAddRoom: (name: string) => void;
   onRemoveRoom: (name: string) => void;
@@ -34,6 +35,7 @@ const ACCENT_PALETTE: { name: string; rgb: Rgb }[] = [
 export const SettingsPane: React.FC<SettingsPaneProps> = ({
   settings,
   demoLocked,
+  showBrand = true,
   onUpdateSettings,
   onAddRoom,
   onRemoveRoom,
@@ -89,7 +91,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
 
   return (
     <div className="relative h-full flex flex-col p-1">
-      <PageHeader theme={settings.theme} title="Settings" />
+      <PageHeader theme={settings.theme} title="Settings" showBrand={showBrand} />
 
       <div className="flex-1 min-h-0 overflow-y-auto zuri-scroll pr-1.5 flex flex-col gap-[var(--space-stack)] pb-[var(--dock-clearance)]">
         {/* Appearance Card */}
@@ -116,6 +118,22 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
           <p className={`text-[11.5px] -mt-1.5 ${mutedText}`}>
             {THEMES.find((t) => t.id === settings.theme)?.blurb}
           </p>
+
+          {/* Two-pane Layout Toggle */}
+          <div className="flex items-center justify-between gap-4 pt-1 border-t border-hairline">
+            <div className="min-w-0">
+              <div className={`text-[13px] font-medium ${primaryText}`}>Two-pane layout</div>
+              <div className={`text-[11px] ${mutedText}`}>
+                Keep devices on the left and open controls, automations, or settings on the right
+              </div>
+            </div>
+            <Switch
+              checked={settings.twoPaneLayout}
+              label="Two-pane layout"
+              accentCss={accentCss}
+              onChange={(next) => onUpdateSettings({ twoPaneLayout: next })}
+            />
+          </div>
 
           {settings.theme === "Glass" && (
             <>

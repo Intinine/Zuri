@@ -26,7 +26,9 @@ interface DevicesPaneProps {
   cast: CastDto;
   settings: SettingsDto;
   isLight: boolean;
-  /** Opens a device, or the Add device panel, in place of this list. */
+  /** Highlighted item in two-pane mode; omitted in single-pane mode. */
+  selected?: DeviceSelection | null;
+  /** Opens a device, or the Add device panel. */
   onOpen: (target: DeviceSelection, opener?: HTMLElement | null) => void;
   onTogglePower: (ip: string, isOn: boolean) => void;
   onToggleRoomPower: (room: string, isOn: boolean) => void;
@@ -40,6 +42,7 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
   cast,
   settings,
   isLight,
+  selected = null,
   onOpen,
   onTogglePower,
   onToggleRoomPower,
@@ -99,6 +102,7 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
         <button
           type="button"
           onClick={openAdd}
+          aria-pressed={selected?.kind === "add"}
           className="press h-[30px] px-3 rounded-xl text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer btn-quiet"
         >
           <Icon name="plus" className="w-[14px] h-[14px]" />
@@ -252,6 +256,10 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
                               <LightTile
                                 light={entry.light}
                                 isLightMode={isLight}
+                                selected={
+                                  selected?.kind === "light" &&
+                                  selected.id === entry.light.ipAddress
+                                }
                                 onTogglePower={onTogglePower}
                                 onOpen={(el) => onOpen({ kind: "light", id: entry.light.ipAddress }, el)}
                               />
@@ -268,6 +276,7 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
                                   disabled={!fan.online}
                                   spinSeconds={fanSpinSeconds(fan.state?.speed ?? 1)}
                                   glow={FAN_GLOW}
+                                  selected={selected?.kind === "fan" && selected.id === fan.id}
                                   actionLabel={
                                     on ? `Turn off ${fan.displayName}` : `Turn on ${fan.displayName}`
                                   }
@@ -295,6 +304,7 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
                                   icon={device.iconType || castIcon(device)}
                                   active={playing || connecting}
                                   glow={CAST_GLOW}
+                                  selected={selected?.kind === "cast" && selected.id === device.id}
                                   actionLabel={
                                     playing || connecting
                                       ? `Stop casting to ${device.displayName}`

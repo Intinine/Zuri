@@ -17,6 +17,7 @@ interface AutomationsPaneProps {
   lights: LightDto[];
   fans: FanDto[];
   castDevices: CastDeviceDto[];
+  showBrand?: boolean;
   onSave: (automation: Automation) => Promise<void>;
   onDelete: (id: string) => void;
   onRun: (id: string) => Promise<void>;
@@ -67,6 +68,7 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
   lights,
   fans,
   castDevices,
+  showBrand = true,
   onSave,
   onDelete,
   onRun,
@@ -172,6 +174,7 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
         title="Automations"
         count={settings.automations.length}
         note="Change lights, fans and speakers at set times. They run while Zuri is open or in the tray."
+        showBrand={showBrand}
       >
         <button
           type="button"

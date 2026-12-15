@@ -77,7 +77,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!opened || activeTab !== "devices") return;
+    if (!opened || activeTab !== "devices" || snapshot?.settings.twoPaneLayout) return;
     const onKeyDown = (e: KeyboardEvent) => {
       // Escape closes the innermost thing first: a menu, dialog or rename box, then the panel.
       if (e.key !== "Escape" || e.target instanceof HTMLInputElement) return;
@@ -86,7 +86,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [opened, activeTab, closePanel]);
+  }, [opened, activeTab, snapshot?.settings.twoPaneLayout, closePanel]);
 
   useEffect(() => {
     if (!snapshot || !opened) return;
@@ -117,6 +117,7 @@ export const App: React.FC = () => {
 
   const { lights, settings, isScanning, isRefreshing, statusMessage, iconKinds, fans, cast } =
     snapshot;
+  const twoPane = settings.twoPaneLayout;
 
   const stillThere = (sel: DeviceSelection): boolean => {
     if (sel.kind === "add") return true;
@@ -124,8 +125,18 @@ export const App: React.FC = () => {
     if (sel.kind === "fan") return fans.fans.some((f) => f.id === sel.id);
     return cast.devices.some((d) => d.id === sel.id);
   };
-  // A device that was removed closes its panel.
-  const selection = activeTab === "devices" && opened && stillThere(opened) ? opened : null;
+  const fallbackSelection: DeviceSelection = (() => {
+    if (snapshot.selectedIp && lights.some((l) => l.ipAddress === snapshot.selectedIp)) {
+      return { kind: "light", id: snapshot.selectedIp };
+    }
+    if (lights.length > 0) return { kind: "light", id: lights[0].ipAddress };
+    if (fans.fans.length > 0) return { kind: "fan", id: fans.fans[0].id };
+    if (cast.devices.length > 0) return { kind: "cast", id: cast.devices[0].id };
+    return { kind: "add" };
+  })();
+  // In single-pane mode a removed device closes its panel; in two-pane mode fall back to another device.
+  const resolvedDevice = opened && stillThere(opened) ? opened : twoPane ? fallbackSelection : null;
+  const selection = activeTab === "devices" ? resolvedDevice : null;
   const selectedLight =
     selection?.kind === "light" ? (lights.find((l) => l.ipAddress === selection.id) ?? null) : null;
   const selectedFan =
@@ -157,6 +168,7 @@ export const App: React.FC = () => {
     openerRef.current = opener;
     openerBox.current = opener?.getBoundingClientRect() ?? null;
     setOpened(next);
+    setActiveTab("devices");
     if (next.kind === "light") void api.selectLight(next.id).then(setSnapshot);
   };
 
@@ -248,9 +260,127 @@ export const App: React.FC = () => {
         automations: settings.automations.length,
       }}
       onChange={(tab) => {
-        setOpened(null);
+        if (!twoPane) setOpened(null);
         setActiveTab(tab);
       }}
+    />
+  );
+
+  const selectionKey = selection
+    ? "id" in selection
+      ? `${selection.kind}:${selection.id}`
+      : selection.kind
+    : "";
+
+  const deviceDetailContent = selection && (
+    <div className="flex-1 min-h-0">
+      {selectedLight && (
+        <LightDetailPane
+          light={selectedLight}
+          settings={settings}
+          onTogglePower={handleTogglePower}
+          onBrightnessChange={handleBrightnessChange}
+          onTemperatureChange={handleTemperatureChange}
+          onRgbChange={handleRgbChange}
+          onSavePreset={handleSavePreset}
+          onRemovePreset={handleRemovePreset}
+          onUpdateLightMeta={(ip, customName, room, iconType) => {
+            void api
+              .updateLightSettings(ip, customName, room, iconType)
+              .then(setSnapshot);
+          }}
+          onPulseLight={(ip) => void api.pulseLight(ip)}
+          onRemoveLight={(ip) => {
+            void api.removeLight(ip).then(setSnapshot);
+          }}
+          onOpenLightSettings={() => setLightSettingsOpen(true)}
+        />
+      )}
+      {selectedFan && (
+        <FanDetailPane
+          fan={selectedFan}
+          settings={settings}
+          onCommand={(id, command) => api.fanCommand(id, command).then(setSnapshot)}
+          onUpdateMeta={(id, customName, room, iconType) => {
+            void api
+              .updateDeviceSettings("fan", id, customName, room, iconType)
+              .then(setSnapshot);
+          }}
+          onOpenSettings={() => setLightSettingsOpen(true)}
+        />
+      )}
+      {selectedCast && (
+        <CastDetailPane
+          device={selectedCast}
+          cast={cast}
+          settings={settings}
+          onToggle={(id) => void api.castToggle(id).then(setSnapshot).catch(console.error)}
+          onUpdateMeta={(id, customName, room, iconType) => {
+            void api
+              .updateDeviceSettings("cast", id, customName, room, iconType)
+              .then(setSnapshot);
+          }}
+          onOpenSettings={() => setLightSettingsOpen(true)}
+        />
+      )}
+      {selection.kind === "add" && (
+        <DiscoverPane
+          isScanning={isScanning || cast.isSearching}
+          isRefreshing={isRefreshing}
+          statusMessage={statusMessage}
+          onScanNetwork={() => {
+            void api.castSearch().then(setSnapshot);
+            void api.scanNetwork().then(setSnapshot);
+          }}
+          onRefreshAll={() => void api.refreshAll().then(setSnapshot)}
+          onAddByIp={(ip) => void api.addLightByIp(ip).then(setSnapshot)}
+        />
+      )}
+    </div>
+  );
+
+  const tabContent = activeTab !== "devices" && (
+    <>
+      {activeTab === "automations" && (
+        <AutomationsPane
+          settings={settings}
+          lights={lights}
+          fans={fans.fans}
+          castDevices={cast.devices}
+          showBrand={!twoPane}
+          onSave={(automation) => api.saveAutomation(automation).then(setSnapshot)}
+          onDelete={(id) => void api.deleteAutomation(id).then(setSnapshot)}
+          onRun={(id) => api.runAutomation(id)}
+        />
+      )}
+      {activeTab === "settings" && (
+        <SettingsPane
+          settings={settings}
+          demoLocked={snapshot.demoLocked}
+          showBrand={!twoPane}
+          onUpdateSettings={handleUpdateSettings}
+          onAddRoom={(name) => void api.addRoom(name).then(setSnapshot)}
+          onRemoveRoom={(name) => void api.removeRoom(name).then(setSnapshot)}
+        />
+      )}
+    </>
+  );
+
+  const devicesPane = (
+    <DevicesPane
+      lights={lights}
+      fans={fans.fans}
+      cast={cast}
+      settings={settings}
+      isLight={isLight}
+      selected={twoPane ? selection : null}
+      onOpen={openPanel}
+      onTogglePower={handleTogglePower}
+      onToggleRoomPower={handleToggleRoomPower}
+      onFanCommand={(id, command) =>
+        void api.fanCommand(id, command).then(setSnapshot).catch(console.error)
+      }
+      onCastToggle={(id) => void api.castToggle(id).then(setSnapshot).catch(console.error)}
     />
   );
 
@@ -285,137 +415,64 @@ export const App: React.FC = () => {
         onClose={() => void api.closeWindow()}
       />
 
-      {/* One panel at a time: a tab, or the device opened from the Devices tab */}
-      <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1240px] mx-auto px-[var(--space-pane-x)] pt-1.5 flex flex-col">
-        {!selection && settings.theme === "Poster" && nav}
+      {twoPane ? (
+        <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1360px] mx-auto px-[var(--space-pane-x)] pt-1.5 flex flex-col">
+          {settings.theme === "Poster" && nav}
 
-        {/* The list stays mounted under an open device, so it keeps its scroll position. */}
-        <div hidden={activeTab !== "devices" || !!selection} className="flex-1 min-h-0 animate-tab-enter">
-          <DevicesPane
-            lights={lights}
-            fans={fans.fans}
-            cast={cast}
-            settings={settings}
-            isLight={isLight}
-            onOpen={openPanel}
-            onTogglePower={handleTogglePower}
-            onToggleRoomPower={handleToggleRoomPower}
-            onFanCommand={(id, command) =>
-              void api.fanCommand(id, command).then(setSnapshot).catch(console.error)
-            }
-            onCastToggle={(id) => void api.castToggle(id).then(setSnapshot).catch(console.error)}
-          />
-        </div>
+          <div className="flex-1 min-h-0 flex">
+            <div className="relative w-[42%] min-w-[270px] max-w-[460px] h-full flex flex-col shrink-0">
+              <div className="flex-1 min-h-0">{devicesPane}</div>
+              {settings.theme !== "Poster" && nav}
+            </div>
 
-        {selection && (
-          <div
-            key={"id" in selection ? `${selection.kind}:${selection.id}` : selection.kind}
-            ref={growFromOpener}
-            className="panel-open flex-1 min-h-0 w-full max-w-[860px] mx-auto flex flex-col pb-[var(--space-pane-bottom)]"
-          >
-            <button
-              type="button"
-              autoFocus
-              onClick={closePanel}
-              className="press self-start h-[30px] mb-2 ml-1 pl-2 pr-3 rounded-xl text-[12px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer btn-quiet"
+            <div className="w-[var(--border-w,1px)] shrink-0 mx-[clamp(14px,1.8vw,24px)] my-2 bg-line" />
+
+            <div
+              key={activeTab === "devices" ? `devices:${selectionKey}` : activeTab}
+              style={{ "--dock-clearance": "var(--space-pane-bottom)" } as React.CSSProperties}
+              className="flex-1 min-w-0 h-full flex flex-col pb-[var(--space-pane-bottom)] animate-tab-enter"
             >
-              <Icon name="chevron" className="w-4 h-4 rotate-90" />
-              Devices
-            </button>
-            <div className="flex-1 min-h-0">
-              {selectedLight && (
-                <LightDetailPane
-                  light={selectedLight}
-                  settings={settings}
-                  onTogglePower={handleTogglePower}
-                  onBrightnessChange={handleBrightnessChange}
-                  onTemperatureChange={handleTemperatureChange}
-                  onRgbChange={handleRgbChange}
-                  onSavePreset={handleSavePreset}
-                  onRemovePreset={handleRemovePreset}
-                  onUpdateLightMeta={(ip, customName, room, iconType) => {
-                    void api
-                      .updateLightSettings(ip, customName, room, iconType)
-                      .then(setSnapshot);
-                  }}
-                  onPulseLight={(ip) => void api.pulseLight(ip)}
-                  onRemoveLight={(ip) => {
-                    void api.removeLight(ip).then(setSnapshot);
-                  }}
-                  onOpenLightSettings={() => setLightSettingsOpen(true)}
-                />
-              )}
-              {selectedFan && (
-                <FanDetailPane
-                  fan={selectedFan}
-                  settings={settings}
-                  onCommand={(id, command) => api.fanCommand(id, command).then(setSnapshot)}
-                  onUpdateMeta={(id, customName, room, iconType) => {
-                    void api
-                      .updateDeviceSettings("fan", id, customName, room, iconType)
-                      .then(setSnapshot);
-                  }}
-                  onOpenSettings={() => setLightSettingsOpen(true)}
-                />
-              )}
-              {selectedCast && (
-                <CastDetailPane
-                  device={selectedCast}
-                  cast={cast}
-                  settings={settings}
-                  onToggle={(id) => void api.castToggle(id).then(setSnapshot).catch(console.error)}
-                  onUpdateMeta={(id, customName, room, iconType) => {
-                    void api
-                      .updateDeviceSettings("cast", id, customName, room, iconType)
-                      .then(setSnapshot);
-                  }}
-                  onOpenSettings={() => setLightSettingsOpen(true)}
-                />
-              )}
-              {selection.kind === "add" && (
-                <DiscoverPane
-                  isScanning={isScanning || cast.isSearching}
-                  isRefreshing={isRefreshing}
-                  statusMessage={statusMessage}
-                  onScanNetwork={() => {
-                    void api.castSearch().then(setSnapshot);
-                    void api.scanNetwork().then(setSnapshot);
-                  }}
-                  onRefreshAll={() => void api.refreshAll().then(setSnapshot)}
-                  onAddByIp={(ip) => void api.addLightByIp(ip).then(setSnapshot)}
-                />
-              )}
+              {activeTab === "devices" ? deviceDetailContent : tabContent}
             </div>
           </div>
-        )}
+        </div>
+      ) : (
+        <div className="relative z-10 flex-1 min-h-0 w-full max-w-[1240px] mx-auto px-[var(--space-pane-x)] pt-1.5 flex flex-col">
+          {!selection && settings.theme === "Poster" && nav}
 
-        {activeTab !== "devices" && (
-          <div key={activeTab} className="flex-1 min-h-0 w-full max-w-[860px] mx-auto animate-tab-enter">
-            {activeTab === "automations" && (
-              <AutomationsPane
-                settings={settings}
-                lights={lights}
-                fans={fans.fans}
-                castDevices={cast.devices}
-                onSave={(automation) => api.saveAutomation(automation).then(setSnapshot)}
-                onDelete={(id) => void api.deleteAutomation(id).then(setSnapshot)}
-                onRun={(id) => api.runAutomation(id)}
-              />
-            )}
-            {activeTab === "settings" && (
-              <SettingsPane
-                settings={settings}
-                demoLocked={snapshot.demoLocked}
-                onUpdateSettings={handleUpdateSettings}
-                onAddRoom={(name) => void api.addRoom(name).then(setSnapshot)}
-                onRemoveRoom={(name) => void api.removeRoom(name).then(setSnapshot)}
-              />
-            )}
+          {/* The list stays mounted under an open device, so it keeps its scroll position. */}
+          <div hidden={activeTab !== "devices" || !!selection} className="flex-1 min-h-0 animate-tab-enter">
+            {devicesPane}
           </div>
-        )}
 
-        {!selection && settings.theme !== "Poster" && nav}
-      </div>
+          {selection && (
+            <div
+              key={selectionKey}
+              ref={growFromOpener}
+              className="panel-open flex-1 min-h-0 w-full max-w-[860px] mx-auto flex flex-col pb-[var(--space-pane-bottom)]"
+            >
+              <button
+                type="button"
+                autoFocus
+                onClick={closePanel}
+                className="press self-start h-[30px] mb-2 ml-1 pl-2 pr-3 rounded-xl text-[12px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer btn-quiet"
+              >
+                <Icon name="chevron" className="w-4 h-4 rotate-90" />
+                Devices
+              </button>
+              {deviceDetailContent}
+            </div>
+          )}
+
+          {activeTab !== "devices" && (
+            <div key={activeTab} className="flex-1 min-h-0 w-full max-w-[860px] mx-auto animate-tab-enter">
+              {tabContent}
+            </div>
+          )}
+
+          {!selection && settings.theme !== "Poster" && nav}
+        </div>
+      )}
 
       {lightSettingsOpen && (() => {
         const settingsTarget: DeviceSettingsTarget | null = selectedLight

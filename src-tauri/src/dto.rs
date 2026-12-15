@@ -104,6 +104,7 @@ pub struct SettingsDto {
     /// Zuri starts hidden in the tray when you sign in. Read from the OS, not settings.
     pub start_with_os: bool,
     pub automations: Vec<Automation>,
+    pub two_pane_layout: bool,
 }
 
 impl From<&AppSettings> for SettingsDto {
@@ -121,6 +122,7 @@ impl From<&AppSettings> for SettingsDto {
             minimize_to_tray: s.minimize_to_tray,
             start_with_os: false,
             automations: s.automations.clone(),
+            two_pane_layout: s.two_pane_layout,
         }
     }
 }
@@ -137,6 +139,7 @@ pub struct SettingsPatch {
     pub demo_mode: Option<bool>,
     pub minimize_to_tray: Option<bool>,
     pub start_with_os: Option<bool>,
+    pub two_pane_layout: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]

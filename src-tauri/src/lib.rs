@@ -666,6 +666,9 @@ fn update_settings(
     if let Some(keep) = patch.minimize_to_tray {
         guard.settings.minimize_to_tray = keep;
     }
+    if let Some(two_pane) = patch.two_pane_layout {
+        guard.settings.two_pane_layout = two_pane;
+    }
     if let Some(on) = patch.start_with_os {
         let launcher = app.autolaunch();
         let result = if on {

@@ -7,6 +7,7 @@ import { Icon } from "./Icons";
 interface LightTileProps {
   light: LightDto;
   isLightMode: boolean;
+  selected?: boolean;
   onTogglePower: (ip: string, isOn: boolean) => void;
   onOpen: (opener?: HTMLElement | null) => void;
 }
@@ -14,6 +15,7 @@ interface LightTileProps {
 export const LightTile: React.FC<LightTileProps> = ({
   light,
   isLightMode,
+  selected = false,
   onTogglePower,
   onOpen,
 }) => {
@@ -44,6 +46,8 @@ export const LightTile: React.FC<LightTileProps> = ({
         }
       }}
       data-on={light.isOn}
+      data-selected={selected ? "true" : undefined}
+      aria-current={selected ? "true" : undefined}
       style={
         {
           ...glowVars(displayColor),

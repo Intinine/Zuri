@@ -55,6 +55,8 @@ export interface SettingsDto {
   /** Zuri starts in the tray when you sign in. */
   startWithOs: boolean;
   automations: Automation[];
+  /** Show devices on the left and open controls, automations, and settings on the right. */
+  twoPaneLayout: boolean;
 }
 
 export interface SettingsPatch {
@@ -67,6 +69,7 @@ export interface SettingsPatch {
   demoMode?: boolean;
   minimizeToTray?: boolean;
   startWithOs?: boolean;
+  twoPaneLayout?: boolean;
 }
 
 export interface SceneDto {

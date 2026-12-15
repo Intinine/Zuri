@@ -143,6 +143,9 @@ pub struct AppSettings {
     /// Per-device overrides (name, room, icon) for fans and cast devices.
     #[serde(alias = "device_meta")]
     pub device_meta: BTreeMap<String, DeviceMeta>,
+    /// Show devices on the left and open controls, automations, or settings on the right.
+    #[serde(alias = "two_pane_layout")]
+    pub two_pane_layout: bool,
 }
 
 impl Default for AppSettings {
@@ -171,6 +174,7 @@ impl Default for AppSettings {
             demo_mode: false,
             automations: Vec::new(),
             device_meta: BTreeMap::new(),
+            two_pane_layout: false,
         }
     }
 }
@@ -205,6 +209,7 @@ mod tests {
         assert_eq!(parsed.theme, Theme::Glass, "older settings keep the glass look");
         assert_eq!(parsed.rooms.len(), 4);
         assert!(!parsed.demo_mode, "demo mode must default to off");
+        assert!(!parsed.two_pane_layout, "two-pane layout must default to off");
     }
 
     #[test]

@@ -14,6 +14,7 @@ interface DeviceTileProps {
   glow: Rgb;
   /** Seconds per turn for a spinning fan icon; omit for no spin. */
   spinSeconds?: number;
+  selected?: boolean;
   actionLabel: string;
   onAction: () => void;
   onOpen: (opener?: HTMLElement | null) => void;
@@ -29,6 +30,7 @@ export const DeviceTile: React.FC<DeviceTileProps> = ({
   disabled = false,
   glow,
   spinSeconds,
+  selected = false,
   actionLabel,
   onAction,
   onOpen,
@@ -46,6 +48,8 @@ export const DeviceTile: React.FC<DeviceTileProps> = ({
         }
       }}
       data-on={active}
+      data-selected={selected ? "true" : undefined}
+      aria-current={selected ? "true" : undefined}
       style={glowVars(glow)}
       className="tile group relative w-full overflow-hidden flex items-center text-left cursor-pointer select-none active:scale-[0.975] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
     >
