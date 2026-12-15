@@ -118,20 +118,20 @@
   }
 }
 
-.limelight-scroll::-webkit-scrollbar {
+.zuri-scroll::-webkit-scrollbar {
   width: 5px;
 }
 
-.limelight-scroll::-webkit-scrollbar-track {
+.zuri-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.limelight-scroll::-webkit-scrollbar-thumb {
+.zuri-scroll::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
   border-radius: 9999px;
 }
 
-.limelight-scroll::-webkit-scrollbar-thumb:hover {
+.zuri-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
 }
 

@@ -3,8 +3,8 @@
 
 use crate::dto::{CastDeviceDto, CastDto};
 use crate::{AppState, SharedState, TRAY_ID, emit_snapshot};
-use limelight_cast::{CastCommand, CastController, CastDevice, CastEvent};
-use limelight_core::DeviceMeta;
+use zuri_cast::{CastCommand, CastController, CastDevice, CastEvent};
+use zuri_core::DeviceMeta;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -260,7 +260,7 @@ pub fn spawn_bridge(
     mut rx: tokio::sync::mpsc::UnboundedReceiver<CastEvent>,
 ) {
     std::thread::Builder::new()
-        .name("limelight-cast-bridge".into())
+        .name("zuri-cast-bridge".into())
         .spawn(move || {
             while let Some(event) = rx.blocking_recv() {
                 let notification = {
@@ -276,14 +276,14 @@ pub fn spawn_bridge(
                 };
                 if let Some((title, body)) = notification {
                     let guard = state.lock().expect("app state lock poisoned");
-                    use limelight_platform::Notifier;
+                    use zuri_platform::Notifier;
                     guard.notifier.notify(&title, &body);
                 }
                 refresh_tray_menu(&app, &state);
                 emit_snapshot(&app, &state);
             }
         })
-        .expect("failed to spawn limelight-cast-bridge");
+        .expect("failed to spawn zuri-cast-bridge");
 }
 
 /// Keeps the speaker list fresh (speakers come and go, DHCP leases change) while the
@@ -291,7 +291,7 @@ pub fn spawn_bridge(
 /// (tray "Search for speakers", an automation, or opening the window).
 pub fn spawn_rediscovery(app: AppHandle, state: Arc<Mutex<AppState>>) {
     std::thread::Builder::new()
-        .name("limelight-cast-rediscover".into())
+        .name("zuri-cast-rediscover".into())
         .spawn(move || {
             state.lock().expect("app state lock poisoned").cast.search();
             loop {
@@ -301,7 +301,7 @@ pub fn spawn_rediscovery(app: AppHandle, state: Arc<Mutex<AppState>>) {
                 }
             }
         })
-        .expect("failed to spawn limelight-cast-rediscover");
+        .expect("failed to spawn zuri-cast-rediscover");
 }
 
 #[tauri::command]

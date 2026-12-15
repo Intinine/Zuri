@@ -123,7 +123,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll px-1.5 pt-1">
+      <div className="flex-1 min-h-0 overflow-y-auto zuri-scroll px-1.5 pt-1">
         {!hasAnything ? (
           <div
             style={{ paddingBottom: "var(--dock-clearance)" }}

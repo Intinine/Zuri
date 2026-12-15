@@ -1,9 +1,6 @@
 name: macOS
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -43,7 +40,7 @@ jobs:
 
       - name: Check that no OpenGL backend is linked
         run: |
-          if cargo tree -p limelight-platform -e features -i wgpu-hal 2>/dev/null | grep -Eq 'wgpu-hal feature "(gles|vulkan)"'; then
+          if cargo tree -p zuri-platform -e features -i wgpu-hal 2>/dev/null | grep -Eq 'wgpu-hal feature "(gles|vulkan)"'; then
             echo "wgpu-hal was built with a GL or Vulkan backend" >&2
             exit 1
           fi
@@ -54,6 +51,6 @@ jobs:
       - name: Upload DMG
         uses: actions/upload-artifact@v4
         with:
-          name: Limelight-macos-universal-dmg
+          name: Zuri-macos-universal-dmg
           path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error

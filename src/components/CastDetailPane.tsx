@@ -51,7 +51,7 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
   const deviceIcon = device.iconType || castIcon(device);
 
   return (
-    <div className="h-full flex flex-col gap-[var(--space-stack)] p-1 pr-1.5 overflow-y-auto limelight-scroll">
+    <div className="h-full flex flex-col gap-[var(--space-stack)] p-1 pr-1.5 overflow-y-auto zuri-scroll">
       <DeviceDetailHeader
         deviceKey={`cast:${device.id}`}
         displayName={device.displayName}

@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/limelight-core",
-    "crates/limelight-platform",
-    "crates/limelight-cast",
-    "crates/limelight-atomberg",
+    "crates/zuri-core",
+    "crates/zuri-platform",
+    "crates/zuri-cast",
+    "crates/zuri-atomberg",
     "src-tauri",
 ]
 
@@ -16,10 +16,10 @@ authors = ["Zuri Contributors"]
 description = "Cross-platform universal smart lighting controller built with Tauri, React, Tailwind CSS, and Rust"
 
 [workspace.dependencies]
-limelight-core = { path = "crates/limelight-core" }
-limelight-platform = { path = "crates/limelight-platform" }
-limelight-cast = { path = "crates/limelight-cast" }
-limelight-atomberg = { path = "crates/limelight-atomberg" }
+zuri-core = { path = "crates/zuri-core" }
+zuri-platform = { path = "crates/zuri-platform" }
+zuri-cast = { path = "crates/zuri-cast" }
+zuri-atomberg = { path = "crates/zuri-atomberg" }
 
 tokio = { version = "1.54", features = ["rt-multi-thread", "sync", "time", "macros", "net", "fs", "io-util"] }
 serde = { version = "1.0", features = ["derive"] }

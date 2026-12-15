@@ -97,7 +97,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
         Settings
       </h2>
 
-      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll pr-1.5 flex flex-col gap-[var(--space-stack)] pb-2">
+      <div className="flex-1 min-h-0 overflow-y-auto zuri-scroll pr-1.5 flex flex-col gap-[var(--space-stack)] pb-2">
         {/* Appearance Card */}
         <div className={`animate-rise relative rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-4 ${cardSurface}`}>
           <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Appearance</h3>

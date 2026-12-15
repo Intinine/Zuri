@@ -10,10 +10,10 @@
 |---|---|
 | [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend preserving the translucent Acrylic UI: room-grouped device tiles with short-click toggle & long-press inspect, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
 | [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray (closing frees the webview, so ZURI idles at a few tens of MB), start at sign-in, the automation scheduler, the refresh loop (paused while in the tray), and live Acrylic backdrop updates. |
-| [`crates/limelight-core`](crates/limelight-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
-| [`crates/limelight-platform`](crates/limelight-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |
-| [`crates/limelight-cast`](crates/limelight-cast/Cargo.toml) | Casts the laptop's system audio (WASAPI loopback, never the microphone) to Google Cast speakers: mDNS discovery, Cast v2 over TLS, and a per-session stream server only the chosen speaker can reach. |
-| [`crates/limelight-atomberg`](crates/limelight-atomberg/Cargo.toml) | Local control of Atomberg smart fans: listens for their LAN beacons and state packets, and sends commands only to fans it has heard. |
+| [`crates/zuri-core`](crates/zuri-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
+| [`crates/zuri-platform`](crates/zuri-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |
+| [`crates/zuri-cast`](crates/zuri-cast/Cargo.toml) | Casts the laptop's system audio (WASAPI loopback, never the microphone) to Google Cast speakers: mDNS discovery, Cast v2 over TLS, and a per-session stream server only the chosen speaker can reach. |
+| [`crates/zuri-atomberg`](crates/zuri-atomberg/Cargo.toml) | Local control of Atomberg smart fans: listens for their LAN beacons and state packets, and sends commands only to fans it has heard. |
 | [`src-tauri/src/mcp.rs`](src-tauri/src/mcp.rs) | `zuri --mcp`: a Model Context Protocol server so AI agents can control the same devices. |
 
 ---
@@ -39,12 +39,12 @@ The app's executable doubles as an MCP server: run it with `--mcp` and it speaks
 
 Tools: `list_devices`, `discover_devices`, `get_light_state`, `set_light` (one light or a whole room), `control_fan`, `cast_audio`, `stop_casting`.
 
-Use the full path to your `limelight.exe` (after `cargo build -p limelight-tauri` it is `target\debug\limelight.exe`).
+Use the full path to your `zuri.exe` (after `cargo build -p zuri-tauri` it is `target\debug\zuri.exe`).
 
 **Claude Code**
 
 ```sh
-claude mcp add --scope user zuri -- "D:\VSCode\limelight\target\debug\limelight.exe" --mcp
+claude mcp add --scope user zuri -- "D:\VSCode\Zuri\target\debug\zuri.exe" --mcp
 ```
 
 **Claude Desktop** — Settings → Developer → Edit Config, then add to `claude_desktop_config.json`:
@@ -52,7 +52,7 @@ claude mcp add --scope user zuri -- "D:\VSCode\limelight\target\debug\limelight.
 ```json
 {
   "mcpServers": {
-    "zuri": { "command": "D:\\VSCode\\limelight\\target\\debug\\limelight.exe", "args": ["--mcp"] }
+    "zuri": { "command": "D:\\VSCode\\Zuri\\target\\debug\\zuri.exe", "args": ["--mcp"] }
   }
 }
 ```
@@ -93,7 +93,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 npm run tauri:dev
 
 # Launch offline with synthetic demo devices (uses bundled dist/)
-cargo run -p limelight-tauri -- --demo
+cargo run -p zuri-tauri -- --demo
 
 # Build production installer / executable
 npm run tauri:build

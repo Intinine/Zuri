@@ -80,7 +80,7 @@ impl Capture {
 
         // The cpal stream is not Send on every backend, so it lives on its own thread.
         let thread = std::thread::Builder::new()
-            .name("limelight-cast-capture".into())
+            .name("zuri-cast-capture".into())
             .spawn(move || {
                 let built = (|| {
                     let device = cpal::default_host()

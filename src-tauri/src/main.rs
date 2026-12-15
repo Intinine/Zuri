@@ -2,8 +2,8 @@
 
 fn main() {
     if std::env::args().any(|arg| arg == "--mcp") {
-        limelight_tauri_lib::run_mcp();
+        zuri_tauri_lib::run_mcp();
     } else {
-        limelight_tauri_lib::run();
+        zuri_tauri_lib::run();
     }
 }

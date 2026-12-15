@@ -1,4 +1,4 @@
-use limelight_core::{LightIconKind, LightMode, LightProtocol, Rgb, SmartLight};
+use zuri_core::{LightIconKind, LightMode, LightProtocol, Rgb, SmartLight};
 
 /// Synthetic demo lights across Bedroom and Kitchen rooms for `--demo` mode.
 pub fn sample_lights() -> Vec<SmartLight> {

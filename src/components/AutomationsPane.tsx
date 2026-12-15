@@ -176,7 +176,7 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
   }
 
   return (
-    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
+    <div className="h-full flex flex-col p-1 overflow-y-auto zuri-scroll">
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="min-w-0">
           <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight ${primaryText}`}>
@@ -382,7 +382,7 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
+    <div className="h-full flex flex-col p-1 overflow-y-auto zuri-scroll">
       <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight mb-4 ${primaryText}`}>
         {isNew ? "New automation" : "Edit automation"}
       </h2>

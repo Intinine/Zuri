@@ -5,9 +5,9 @@
 use crate::dto::AppSnapshot;
 use crate::{AppState, SharedState, cast, emit_snapshot};
 use chrono::{Datelike, Local, NaiveDate, Timelike};
-use limelight_atomberg::FanCommand;
-use limelight_core::{Automation, AutomationAction, LightScope};
-use limelight_platform::Notifier;
+use zuri_atomberg::FanCommand;
+use zuri_core::{Automation, AutomationAction, LightScope};
+use zuri_platform::Notifier;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

@@ -44,7 +44,7 @@ impl CastController {
         let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
         let (event_tx, event_rx) = mpsc::unbounded_channel();
         std::thread::Builder::new()
-            .name("limelight-cast".into())
+            .name("zuri-cast".into())
             .spawn(move || {
                 tokio::runtime::Builder::new_multi_thread()
                     .worker_threads(2)
@@ -53,7 +53,7 @@ impl CastController {
                     .expect("failed to initialize cast runtime")
                     .block_on(actor(cmd_rx, event_tx));
             })
-            .expect("failed to spawn limelight-cast thread");
+            .expect("failed to spawn zuri-cast thread");
         Self {
             cmd_tx,
             event_rx: Some(event_rx),

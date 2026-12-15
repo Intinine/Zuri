@@ -23,7 +23,7 @@ impl Default for OsAppPaths {
 
 impl OsAppPaths {
     pub fn new() -> Self {
-        let proj = directories::ProjectDirs::from("io", "limelight", "Limelight");
+        let proj = directories::ProjectDirs::from("io", "zuri", "Zuri");
 
         #[cfg(target_os = "windows")]
         let (data_dir, legacy_paths) = {
@@ -31,8 +31,8 @@ impl OsAppPaths {
                 .map(PathBuf::from)
                 .or_else(|| proj.as_ref().map(|p| p.data_local_dir().to_path_buf()))
                 .unwrap_or_else(|| PathBuf::from("."));
-            let current = local.join("Limelight");
-            let legacy = vec![local.join("WiZLightControl").join("devices.json")];
+            let current = local.join("Zuri");
+            let legacy = vec![local.join("Limelight").join("devices.json"), local.join("WiZLightControl").join("devices.json")];
             (current, legacy)
         };
 
@@ -41,7 +41,7 @@ impl OsAppPaths {
             let current = proj
                 .as_ref()
                 .map(|p| p.data_local_dir().to_path_buf())
-                .unwrap_or_else(|| PathBuf::from(".limelight"));
+                .unwrap_or_else(|| PathBuf::from(".zuri"));
             (current, Vec::new())
         };
 
@@ -73,7 +73,7 @@ impl AppPaths for OsAppPaths {
     }
 
     fn log_file(&self) -> PathBuf {
-        self.data_dir.join("limelight.log")
+        self.data_dir.join("zuri.log")
     }
 
     fn legacy_devices_paths(&self) -> Vec<PathBuf> {
@@ -87,9 +87,9 @@ mod tests {
 
     #[test]
     fn custom_root_paths_isolate_files() {
-        let paths = OsAppPaths::from_root(PathBuf::from("/tmp/limelight-test"));
+        let paths = OsAppPaths::from_root(PathBuf::from("/tmp/zuri-test"));
         assert!(paths.model_dir().ends_with("Models"));
-        assert!(paths.log_file().ends_with("limelight.log"));
+        assert!(paths.log_file().ends_with("zuri.log"));
         assert!(paths.legacy_devices_paths().is_empty());
     }
 }

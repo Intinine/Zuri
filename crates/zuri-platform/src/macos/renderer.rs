@@ -1,6 +1,6 @@
 //! The window backdrop, drawn with wgpu on Metal.
 //!
-//! This is the only thing Limelight paints itself on macOS: a full-window
+//! This is the only thing Zuri paints itself on macOS: a full-window
 //! tint (theme base mixed with the accent, as on Windows), with a faint
 //! top-to-bottom sheen and a fine grain so the translucent surface reads as
 //! frosted acrylic rather than flat colour. AppKit's behind-window material
@@ -101,7 +101,7 @@ impl BackdropRenderer {
         .map_err(|err| format!("backdrop adapter: {err}"))?;
 
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("limelight-backdrop"),
+            label: Some("zuri-backdrop"),
             required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
             ..Default::default()
         }))
@@ -141,17 +141,17 @@ impl BackdropRenderer {
         surface.configure(&device, &config);
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("limelight-backdrop"),
+            label: Some("zuri-backdrop"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("limelight-backdrop-uniforms"),
+            label: Some("zuri-backdrop-uniforms"),
             size: std::mem::size_of::<Uniforms>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("limelight-backdrop"),
+            label: Some("zuri-backdrop"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -164,7 +164,7 @@ impl BackdropRenderer {
             }],
         });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("limelight-backdrop"),
+            label: Some("zuri-backdrop"),
             layout: &layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
@@ -172,12 +172,12 @@ impl BackdropRenderer {
             }],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("limelight-backdrop"),
+            label: Some("zuri-backdrop"),
             bind_group_layouts: &[Some(&layout)],
             ..Default::default()
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("limelight-backdrop"),
+            label: Some("zuri-backdrop"),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
@@ -271,11 +271,11 @@ impl BackdropRenderer {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("limelight-backdrop"),
+                label: Some("zuri-backdrop"),
             });
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("limelight-backdrop"),
+                label: Some("zuri-backdrop"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
                     depth_slice: None,

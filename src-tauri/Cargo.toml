@@ -1,16 +1,16 @@
 [package]
-name = "limelight-tauri"
+name = "zuri-tauri"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Tauri desktop shell for Zuri, a local smart home controller"
 
 [lib]
-name = "limelight_tauri_lib"
+name = "zuri_tauri_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "limelight"
+name = "zuri"
 path = "src/main.rs"
 
 [build-dependencies]
@@ -21,10 +21,10 @@ default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
-limelight-core.workspace = true
-limelight-platform.workspace = true
-limelight-cast.workspace = true
-limelight-atomberg.workspace = true
+zuri-core.workspace = true
+zuri-platform.workspace = true
+zuri-cast.workspace = true
+zuri-atomberg.workspace = true
 # macos-private-api: a transparent WKWebView over the macOS backdrop.
 tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tokio = { workspace = true, features = ["io-std"] }

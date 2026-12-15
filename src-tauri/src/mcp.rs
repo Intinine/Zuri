@@ -6,10 +6,10 @@
 //! agents, never writes the app's files, and only addresses devices that are saved in
 //! the app or were found on the LAN: agents can't point it at arbitrary addresses.
 
-use limelight_atomberg::{FanCommand, FanController, LightMode as FanLightMode, TIMER_HOURS};
-use limelight_cast::{CastCommand, CastController, CastDevice, CastEvent};
-use limelight_core::{LightMode, Rgb, SmartLight, Storage, UniversalLightService, WizScene};
-use limelight_platform::{AppPaths, OsAppPaths};
+use zuri_atomberg::{FanCommand, FanController, LightMode as FanLightMode, TIMER_HOURS};
+use zuri_cast::{CastCommand, CastController, CastDevice, CastEvent};
+use zuri_core::{LightMode, Rgb, SmartLight, Storage, UniversalLightService, WizScene};
+use zuri_platform::{AppPaths, OsAppPaths};
 use serde_json::{Value, json};
 
 use std::time::Duration;
@@ -323,7 +323,7 @@ impl Server {
         };
         let scene = match opt_str(args, "scene") {
             Some(name) => Some(
-                limelight_core::ALL_SCENES
+                zuri_core::ALL_SCENES
                     .iter()
                     .find(|s| s.name.eq_ignore_ascii_case(name))
                     .ok_or_else(|| format!("Unknown scene \"{name}\""))?,
@@ -566,7 +566,7 @@ fn light_json(l: &SmartLight) -> Value {
     v
 }
 
-fn fan_json(f: &limelight_atomberg::Fan) -> Value {
+fn fan_json(f: &zuri_atomberg::Fan) -> Value {
     let mut v = serde_json::to_value(f).unwrap_or(Value::Null);
     if f.state.is_none() {
         v["note"] = json!("This fan hasn't reported its state yet; it does after any change.");
@@ -613,7 +613,7 @@ fn initialize(params: &Value) -> Value {
 }
 
 fn tools() -> Value {
-    let scenes: Vec<&str> = limelight_core::ALL_SCENES.iter().map(|s| s.name).collect();
+    let scenes: Vec<&str> = zuri_core::ALL_SCENES.iter().map(|s| s.name).collect();
     json!([
         {
             "name": "list_devices",

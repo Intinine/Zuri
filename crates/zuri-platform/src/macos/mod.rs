@@ -1,4 +1,4 @@
-//! macOS window chrome for Limelight.
+//! macOS window chrome for Zuri.
 //!
 //! Behind the transparent WKWebView, the window's frame view gets two
 //! layers, bottom to top:
@@ -6,7 +6,7 @@
 //! 1. AppKit's behind-window material (`NSVisualEffectView`, the Sidebar
 //!    material), which blurs the desktop as the Acrylic backdrop does on
 //!    Windows. The window server composites it; nothing here draws it. It is
-//!    left out when Limelight's Transparency setting is off or the system
+//!    left out when Zuri's Transparency setting is off or the system
 //!    asks for Reduce transparency.
 //! 2. A layer-backed `NSView` whose `CAMetalLayer` wgpu draws into
 //!    ([`renderer::BackdropRenderer`]): the tinted surface at the window
@@ -168,7 +168,7 @@ pub fn apply(
             _ => {}
         }
         if let Some(material) = &backdrop.material {
-            // The material follows Limelight's theme, not the system's.
+            // The material follows Zuri's theme, not the system's.
             // SAFETY: AppKit's constants, read on the main thread.
             let name = unsafe {
                 if dark_mode {

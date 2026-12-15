@@ -138,7 +138,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
   };
 
   return (
-    <div className="relative h-full flex flex-col gap-[var(--space-stack)] overflow-y-auto limelight-scroll p-1 pr-1.5">
+    <div className="relative h-full flex flex-col gap-[var(--space-stack)] overflow-y-auto zuri-scroll p-1 pr-1.5">
       <DeviceDetailHeader
         deviceKey={`light:${light.ipAddress}`}
         displayName={light.displayName}

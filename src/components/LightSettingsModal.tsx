@@ -139,7 +139,7 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
           </button>
         </div>
 
-        <div className="mt-3 flex-1 min-h-0 overflow-y-auto limelight-scroll pr-0.5">
+        <div className="mt-3 flex-1 min-h-0 overflow-y-auto zuri-scroll pr-0.5">
           <label
             className={`block text-[12.5px] font-semibold mb-1 ${
               isLight ? "text-[#141418]/80" : "text-white/80"

@@ -18,7 +18,7 @@ use tokio_rustls::client::TlsStream;
 
 /// Google's Default Media Receiver.
 const DEFAULT_RECEIVER_APP: &str = "CC1AD845";
-const SENDER: &str = "sender-limelight";
+const SENDER: &str = "sender-zuri";
 const RECEIVER: &str = "receiver-0";
 const STEP_TIMEOUT: Duration = Duration::from_secs(15);
 

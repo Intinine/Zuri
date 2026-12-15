@@ -1,6 +1,6 @@
-use limelight_atomberg::{Fan, FanState};
-use limelight_cast::{CastDevice, CastKind};
-use limelight_core::{
+use zuri_atomberg::{Fan, FanState};
+use zuri_cast::{CastDevice, CastKind};
+use zuri_core::{
     ALL_SCENES, AppSettings, Automation, DeviceMeta, LightIconKind, LightMode, Rgb, SmartLight,
     ThemeMode,
 };

@@ -43,7 +43,7 @@ export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
+    <div className="h-full flex flex-col p-1 overflow-y-auto zuri-scroll">
       <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight ${primaryText}`}>
         Add a device
       </h2>

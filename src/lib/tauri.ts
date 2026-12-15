@@ -73,5 +73,5 @@ export const api = {
   deleteAutomation: (id: string) => invoke<AppSnapshot>("delete_automation", { id }),
   runAutomation: (id: string) => invoke<void>("run_automation", { id }),
   onStateChange: (cb: (snapshot: AppSnapshot) => void): Promise<UnlistenFn> =>
-    listen<AppSnapshot>("limelight://state", (event) => cb(event.payload)),
+    listen<AppSnapshot>("zuri://state", (event) => cb(event.payload)),
 };

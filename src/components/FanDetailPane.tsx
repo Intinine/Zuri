@@ -50,7 +50,7 @@ export const FanDetailPane: React.FC<FanDetailPaneProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col gap-[var(--space-stack)] p-1 pr-1.5 overflow-y-auto limelight-scroll">
+    <div className="h-full flex flex-col gap-[var(--space-stack)] p-1 pr-1.5 overflow-y-auto zuri-scroll">
       <DeviceDetailHeader
         deviceKey={`fan:${fan.id}`}
         displayName={fan.displayName}

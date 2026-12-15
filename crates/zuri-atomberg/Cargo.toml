@@ -1,5 +1,5 @@
 [package]
-name = "limelight-atomberg"
+name = "zuri-atomberg"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

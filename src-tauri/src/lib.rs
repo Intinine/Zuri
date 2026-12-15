@@ -8,11 +8,11 @@ mod mcp;
 use crate::dto::{
     AppSnapshot, LightDto, SettingsDto, SettingsPatch, all_icons_dto, all_scenes_dto,
 };
-use limelight_core::{
+use zuri_core::{
     AppSettings, Command, DeviceMeta, DeviceTarget, Event, LightEngine, LightIconKind, LightMode,
     Rgb, SavedDeviceRecord, SmartLight, Storage, ThemeMode, UniversalLightService, WizScene,
 };
-use limelight_platform::{
+use zuri_platform::{
     AppPaths, NativeNotifier, NativeWindowEffects, Notifier, OsAppPaths, WindowEffects,
 };
 use std::sync::{Arc, Mutex};
@@ -23,8 +23,8 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
-const STATE_EVENT: &str = "limelight://state";
-const TRAY_ID: &str = "limelight-tray";
+const STATE_EVENT: &str = "zuri://state";
+const TRAY_ID: &str = "zuri-tray";
 const MAIN_WINDOW: &str = "main";
 /// Passed by the sign-in launcher: start in the tray without opening the window.
 const HIDDEN_ARG: &str = "--hidden";
@@ -46,7 +46,7 @@ struct AppState {
     window_effects: NativeWindowEffects,
     notifier: NativeNotifier,
     cast: cast::CastState,
-    fans: limelight_atomberg::FanController,
+    fans: zuri_atomberg::FanController,
     /// Whether the OS launches Zuri at sign-in; the OS owns this, so it is cached here.
     start_with_os: bool,
     /// Wakes the automation scheduler when automations change.
@@ -360,7 +360,7 @@ fn set_room_power(
         for fan_id in fan_ids {
             let _ = guard
                 .fans
-                .send(&fan_id, limelight_atomberg::FanCommand::Power(is_on));
+                .send(&fan_id, zuri_atomberg::FanCommand::Power(is_on));
         }
         guard.snapshot()
     };
@@ -916,7 +916,7 @@ fn spawn_event_bridge(
     mut rx: tokio::sync::mpsc::UnboundedReceiver<Event>,
 ) {
     std::thread::Builder::new()
-        .name("limelight-event-bridge".into())
+        .name("zuri-event-bridge".into())
         .spawn(move || {
             while let Some(ev) = rx.blocking_recv() {
                 let mut should_apply_acrylic = false;
@@ -1091,14 +1091,14 @@ fn spawn_event_bridge(
                 emit_snapshot(&app, &state);
             }
         })
-        .expect("failed to spawn limelight-event-bridge");
+        .expect("failed to spawn zuri-event-bridge");
 }
 
 /// Polls the lights for changes made elsewhere, only while the window is open: in the
 /// tray nothing shows them, and opening the window refreshes at once.
 fn spawn_refresh_loop(app: AppHandle, state: Arc<Mutex<AppState>>) {
     std::thread::Builder::new()
-        .name("limelight-refresh-loop".into())
+        .name("zuri-refresh-loop".into())
         .spawn(move || {
             loop {
                 let interval = state
@@ -1123,7 +1123,7 @@ fn spawn_refresh_loop(app: AppHandle, state: Arc<Mutex<AppState>>) {
                 guard.engine.send(Command::RefreshAll(targets));
             }
         })
-        .expect("failed to spawn limelight-refresh-loop");
+        .expect("failed to spawn zuri-refresh-loop");
 }
 
 /// Runs the MCP server on stdin/stdout instead of the app (`zuri --mcp`).
@@ -1142,7 +1142,7 @@ pub fn run() {
 
     let demo_mode = std::env::args().any(|arg| arg == "--demo");
     let paths = if demo_mode {
-        OsAppPaths::from_root(std::env::temp_dir().join("limelight-demo"))
+        OsAppPaths::from_root(std::env::temp_dir().join("zuri-demo"))
     } else {
         OsAppPaths::new()
     };
@@ -1162,9 +1162,9 @@ pub fn run() {
     };
 
     let events_rx = engine.take_events();
-    let mut cast_state = cast::CastState::new(limelight_cast::CastController::spawn());
+    let mut cast_state = cast::CastState::new(zuri_cast::CastController::spawn());
     let cast_rx = cast_state.take_events();
-    let mut fan_controller = limelight_atomberg::FanController::spawn();
+    let mut fan_controller = zuri_atomberg::FanController::spawn();
     let fans_rx = fan_controller.take_events();
     let selected_ip = lights.first().map(|l| l.ip_address.clone());
     let start_hidden = std::env::args().any(|arg| arg == HIDDEN_ARG);
@@ -1328,8 +1328,8 @@ mod tests {
             engine: LightEngine::detached(),
             window_effects: NativeWindowEffects,
             notifier: NativeNotifier,
-            cast: cast::CastState::new(limelight_cast::CastController::spawn()),
-            fans: limelight_atomberg::FanController::spawn(),
+            cast: cast::CastState::new(zuri_cast::CastController::spawn()),
+            fans: zuri_atomberg::FanController::spawn(),
             start_with_os: false,
             automations_changed: std::sync::mpsc::channel().0,
         };
@@ -1361,8 +1361,8 @@ mod tests {
             engine: LightEngine::detached(),
             window_effects: NativeWindowEffects,
             notifier: NativeNotifier,
-            cast: cast::CastState::new(limelight_cast::CastController::spawn()),
-            fans: limelight_atomberg::FanController::spawn(),
+            cast: cast::CastState::new(zuri_cast::CastController::spawn()),
+            fans: zuri_atomberg::FanController::spawn(),
             start_with_os: false,
             automations_changed: std::sync::mpsc::channel().0,
         };

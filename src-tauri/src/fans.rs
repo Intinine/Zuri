@@ -3,8 +3,8 @@
 
 use crate::dto::{FanDto, FansDto};
 use crate::{AppState, SharedState, emit_snapshot};
-use limelight_atomberg::{FanCommand, FanController};
-use limelight_core::DeviceMeta;
+use zuri_atomberg::{FanCommand, FanController};
+use zuri_core::DeviceMeta;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, State};

@@ -122,7 +122,7 @@ impl LightEngine {
         let (event_tx, event_rx) = mpsc::unbounded_channel();
 
         let thread = std::thread::Builder::new()
-            .name("limelight-engine".into())
+            .name("zuri-engine".into())
             .spawn(move || {
                 let rt = tokio::runtime::Builder::new_multi_thread()
                     .worker_threads(2)
@@ -131,7 +131,7 @@ impl LightEngine {
                     .expect("failed to initialize tokio runtime");
                 rt.block_on(run_worker(storage, service, cmd_rx, event_tx, waker));
             })
-            .expect("failed to spawn limelight-engine thread");
+            .expect("failed to spawn zuri-engine thread");
 
         Self {
             cmd_tx,

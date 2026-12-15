@@ -2230,86 +2230,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "limelight-atomberg"
-version = "2.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "socket2",
- "tracing",
-]
-
-[[package]]
-name = "limelight-cast"
-version = "2.0.0"
-dependencies = [
- "cpal",
- "getrandom 0.3.4",
- "mdns-sd",
- "rustls",
- "serde",
- "serde_json",
- "tokio",
- "tokio-rustls",
- "tracing",
-]
-
-[[package]]
-name = "limelight-core"
-version = "2.0.0"
-dependencies = [
- "if-addrs 0.16.0",
- "mdns-sd",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "socket2",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "limelight-platform"
-version = "2.0.0"
-dependencies = [
- "bytemuck",
- "directories",
- "naga",
- "notify-rust",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "pollster",
- "raw-window-handle",
- "tracing",
- "wgpu",
- "windows-sys 0.101.0",
-]
-
-[[package]]
-name = "limelight-tauri"
-version = "2.0.0"
-dependencies = [
- "chrono",
- "limelight-atomberg",
- "limelight-cast",
- "limelight-core",
- "limelight-platform",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-single-instance",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "link-section"
 version = "0.19.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6031,6 +5951,86 @@ dependencies = [
  "rustix",
  "socket2",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "zuri-atomberg"
+version = "2.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "socket2",
+ "tracing",
+]
+
+[[package]]
+name = "zuri-cast"
+version = "2.0.0"
+dependencies = [
+ "cpal",
+ "getrandom 0.3.4",
+ "mdns-sd",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+]
+
+[[package]]
+name = "zuri-core"
+version = "2.0.0"
+dependencies = [
+ "if-addrs 0.16.0",
+ "mdns-sd",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "zuri-platform"
+version = "2.0.0"
+dependencies = [
+ "bytemuck",
+ "directories",
+ "naga",
+ "notify-rust",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "pollster",
+ "raw-window-handle",
+ "tracing",
+ "wgpu",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "zuri-tauri"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "zuri-atomberg",
+ "zuri-cast",
+ "zuri-core",
+ "zuri-platform",
 ]
 
 [[package]]

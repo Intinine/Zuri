@@ -1,5 +1,5 @@
-// Limelight's window backdrop on macOS, drawn by wgpu on Metal
-// (crates/limelight-platform/src/macos/renderer.rs).
+// Zuri's window backdrop on macOS, drawn by wgpu on Metal
+// (crates/zuri-platform/src/macos/renderer.rs).
 
 struct Uniforms {
     tint: vec4<f32>,
