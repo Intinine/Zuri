@@ -24,12 +24,14 @@ import io.github.itisnotkeshav.zuri.core.hsbToRgb
 import io.github.itisnotkeshav.zuri.core.kelvinToRgb
 import io.github.itisnotkeshav.zuri.core.providers.HueProvider
 import io.github.itisnotkeshav.zuri.core.providers.LifxProvider
+import io.github.itisnotkeshav.zuri.core.providers.Net
 import io.github.itisnotkeshav.zuri.core.providers.WizProvider
 import io.github.itisnotkeshav.zuri.core.providers.WledProvider
 import io.github.itisnotkeshav.zuri.core.providers.YeelightProvider
 import io.github.itisnotkeshav.zuri.core.readableOn
 import io.github.itisnotkeshav.zuri.core.rgbToHsb
 import io.github.itisnotkeshav.zuri.data.StoreJson
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -38,6 +40,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /** The Rust crates' unit tests, ported with the same test vectors. */
@@ -75,6 +81,20 @@ class ProtocolTest {
     }
 
     // ---- providers
+    /** Wi-Fi drops broadcasts, so a light that misses the first ask still has to be found. */
+    @Test fun searchAsksAgainWhenAPacketIsLost() = runBlocking {
+        DatagramSocket(0, InetAddress.getLoopbackAddress()).use { light ->
+            thread {
+                val p = DatagramPacket(ByteArray(64), 64)
+                light.receive(p) // lost
+                light.receive(p)
+                light.send(DatagramPacket("here".toByteArray(), 4, p.socketAddress))
+            }
+            val replies = Net.udpCollect(listOf(light.localAddress), light.localPort, "ask".toByteArray(), 1000)
+            assertEquals(listOf("here"), replies.map { it.second.decodeToString() })
+        }
+    }
+
     @Test fun wizPilotColorAndScene() {
         val l = WizProvider.parsePilot(
             """{"method":"getPilot","result":{"mac":"a8bb50abcdef","rssi":-54,"state":true,"dimming":82,"r":124,"g":77,"b":255,"sceneId":0}}""",

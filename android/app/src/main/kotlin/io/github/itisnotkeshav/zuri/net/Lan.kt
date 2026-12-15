@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.os.Build
 import io.github.itisnotkeshav.zuri.core.providers.MdnsBrowser
 import io.github.itisnotkeshav.zuri.core.providers.MdnsService
 import kotlinx.coroutines.channels.Channel
@@ -81,8 +82,9 @@ class NsdBrowser(context: Context, private val multicast: MulticastHold) : MdnsB
                         }
 
                         override fun onServiceResolved(s: NsdServiceInfo) {
-                            val host = s.host
-                            val ip = (host as? Inet4Address)?.hostAddress
+                            // From Android 14 a service lists all its addresses and `host` may be its IPv6 one.
+                            val hosts = if (Build.VERSION.SDK_INT >= 34) s.hostAddresses else listOfNotNull(s.host)
+                            val ip = hosts.firstOrNull { it is Inet4Address }?.hostAddress
                             val txt = s.attributes.mapValues { (_, v) -> v?.decodeToString() ?: "" }
                             if (cont.isActive) cont.resume(ip?.let { MdnsService(s.serviceName, it, s.port, txt) })
                         }

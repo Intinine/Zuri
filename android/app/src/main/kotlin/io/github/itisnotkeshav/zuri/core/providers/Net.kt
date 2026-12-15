@@ -2,6 +2,7 @@ package io.github.itisnotkeshav.zuri.core.providers
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
@@ -14,6 +15,8 @@ import java.net.URL
 
 /** Low-level LAN helpers shared by the drivers. All block on [Dispatchers.IO]. */
 object Net {
+    private const val SEND_ROUNDS = 3
+
     /** `255.255.255.255` plus each interface's directed IPv4 broadcast address. */
     fun broadcastTargets(): List<InetAddress> {
         val out = mutableListOf<InetAddress>(InetAddress.getByName("255.255.255.255"))
@@ -53,7 +56,12 @@ object Net {
             }.getOrNull()
         }
 
-    /** Sends [payload] to every target, then collects `(sender ip, bytes)` replies for [timeoutMs]. */
+    /**
+     * Sends [payload] to every target, three times over the first part of the window (Wi-Fi drops
+     * broadcasts freely and bulbs in power save miss some), and collects `(sender ip, bytes)` replies
+     * for [timeoutMs]. Repeated replies are kept; callers dedupe by device.
+     * Throws when nothing could be sent, so "the network refused" isn't mistaken for "no lights".
+     */
     suspend fun udpCollect(
         targets: List<InetAddress>,
         port: Int,
@@ -61,25 +69,40 @@ object Net {
         timeoutMs: Long,
     ): List<Pair<String, ByteArray>> = withContext(Dispatchers.IO) {
         val replies = mutableListOf<Pair<String, ByteArray>>()
-        runCatching {
-            DatagramSocket(InetSocketAddress(0)).use { s ->
-                s.broadcast = true
-                for (t in targets) runCatching { s.send(DatagramPacket(payload, payload.size, t, port)) }
-                val deadline = System.currentTimeMillis() + timeoutMs
-                val buf = ByteArray(4096)
-                while (true) {
-                    val left = deadline - System.currentTimeMillis()
-                    if (left <= 0) break
-                    s.soTimeout = left.toInt().coerceAtLeast(1)
-                    val p = DatagramPacket(buf, buf.size)
-                    try {
-                        s.receive(p)
-                    } catch (_: SocketTimeoutException) {
-                        break
+        DatagramSocket(InetSocketAddress(0)).use { s ->
+            s.broadcast = true
+            val start = System.currentTimeMillis()
+            val deadline = start + timeoutMs
+            val gap = (timeoutMs / 5).coerceIn(1, 500)
+            val buf = ByteArray(4096)
+            var rounds = 0
+            var sent = 0
+            var refused: IOException? = null
+            while (true) {
+                val now = System.currentTimeMillis()
+                if (now >= deadline) break
+                if (rounds < SEND_ROUNDS && now >= start + rounds * gap) {
+                    rounds++
+                    for (t in targets) {
+                        try {
+                            s.send(DatagramPacket(payload, payload.size, t, port))
+                            sent++
+                        } catch (e: IOException) {
+                            refused = e
+                        }
                     }
-                    replies += p.address.hostAddress.orEmpty() to buf.copyOf(p.length)
                 }
+                val until = if (rounds < SEND_ROUNDS) minOf(deadline, start + rounds * gap) else deadline
+                s.soTimeout = (until - System.currentTimeMillis()).toInt().coerceAtLeast(1)
+                val p = DatagramPacket(buf, buf.size)
+                try {
+                    s.receive(p)
+                } catch (_: SocketTimeoutException) {
+                    continue
+                }
+                replies += p.address.hostAddress.orEmpty() to buf.copyOf(p.length)
             }
+            if (sent == 0) refused?.let { throw it }
         }
         replies
     }

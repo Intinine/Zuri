@@ -15,13 +15,16 @@ android {
         applicationId = "io.github.itisnotkeshav.zuri"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            // Sideloaded for now: signed with the builder's debug key, so it updates their earlier
+            // debug builds. A store release needs its own key.
+            signingConfig = signingConfigs.getByName("debug")
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

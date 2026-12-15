@@ -10,11 +10,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlin.math.roundToInt
 
 /** WLED: HTTP JSON API (`/json`, `/json/state`). Ported from `providers/wled.rs`. */
-class WledProvider : LightProvider {
+class WledProvider(private val mdns: MdnsBrowser) : LightProvider {
     override val protocol = LightProtocol.WLED
 
-    /** WLED devices are added by IP; the scan does not look for them. */
-    override suspend fun discover(timeoutMs: Long): List<SmartLight> = emptyList()
+    /** WLED announces itself over mDNS. */
+    override suspend fun discover(timeoutMs: Long): List<SmartLight> =
+        mdns.browse("_wled._tcp", timeoutMs).map { it.ip }.distinct().mapNotNull { query(it) }
 
     override suspend fun query(ip: String): SmartLight? {
         if (!Net.isIpv4(ip)) return null

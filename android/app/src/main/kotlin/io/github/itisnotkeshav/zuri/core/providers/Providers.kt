@@ -29,13 +29,16 @@ interface LightProvider {
     suspend fun reboot(ip: String): Boolean
 }
 
+/** What a search found. [error] is set when some protocol couldn't search at all (no Wi-Fi, say). */
+data class Discovery(val lights: List<SmartLight>, val error: String?)
+
 /** All drivers behind one API. Ported from limelight-core `service.rs`. */
 class LightService(val providers: Map<LightProtocol, LightProvider>) {
     constructor(mdns: MdnsBrowser) : this(
         mapOf(
             LightProtocol.WiZ to WizProvider(),
             LightProtocol.Yeelight to YeelightProvider(),
-            LightProtocol.WLED to WledProvider(),
+            LightProtocol.WLED to WledProvider(mdns),
             LightProtocol.LIFX to LifxProvider(),
             LightProtocol.PhilipsHue to HueProvider(mdns),
         ),
@@ -44,11 +47,11 @@ class LightService(val providers: Map<LightProtocol, LightProvider>) {
     fun of(p: LightProtocol): LightProvider? = providers[p]
 
     /** Discovers across [protocols] at once and dedupes by IP. */
-    suspend fun discover(protocols: List<LightProtocol> = LightProtocol.ALL, timeoutMs: Long): List<SmartLight> = coroutineScope {
-        val all = protocols.mapNotNull { providers[it] }.map { p -> async { runCatching { p.discover(timeoutMs) }.getOrDefault(emptyList()) } }.awaitAll()
+    suspend fun discover(protocols: List<LightProtocol> = LightProtocol.ALL, timeoutMs: Long): Discovery = coroutineScope {
+        val all = protocols.mapNotNull { providers[it] }.map { p -> async { runCatching { p.discover(timeoutMs) } } }.awaitAll()
         val byIp = LinkedHashMap<String, SmartLight>()
-        for (light in all.flatten()) byIp.putIfAbsent(light.ipAddress.lowercase(), light)
-        byIp.values.sortedBy { it.ipAddress }
+        for (light in all.flatMap { it.getOrDefault(emptyList()) }) byIp.putIfAbsent(light.ipAddress.lowercase(), light)
+        Discovery(byIp.values.sortedBy { it.ipAddress }, all.firstNotNullOfOrNull { it.exceptionOrNull()?.message })
     }
 
     /** Probes [ip] with [preferred] first, then (if [fallbackToAll]) every other protocol. */

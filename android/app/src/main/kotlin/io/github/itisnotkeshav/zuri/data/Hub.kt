@@ -114,8 +114,12 @@ class Hub(
         if (s.demoMode) setDemo(true) else if (lights.isNotEmpty()) refreshAll()
     }
 
-    /** Polls the lights while the app is on screen, every 5–60 s (the setting). */
+    /**
+     * Polls the lights while the app is on screen, every 5–60 s (the setting). With no lights yet it
+     * first looks for some: lights only answer when asked, unlike fans, which announce themselves.
+     */
     suspend fun refreshLoop() {
+        if (!demo && core.value.lights.isEmpty()) scan(quiet = true)
         while (true) {
             delay(settings.refreshIntervalSecs * 1000)
             if (!demo && core.value.lights.isNotEmpty()) refreshAll(quiet = true)
@@ -293,13 +297,20 @@ class Hub(
 
     // ------------------------------------------------------------------ discovery
 
-    fun scan() {
+    /** The refresh button: updates the lights already here and looks for new ones. */
+    fun refresh() {
+        if (!demo && core.value.lights.isNotEmpty()) refreshAll(quiet = true)
+        scan()
+    }
+
+    /** Looks for lights and Cast devices. [quiet] (the search on opening) says nothing when none answer. */
+    fun scan(quiet: Boolean = false) {
         if (demo) return status("Demo mode: showing sample devices")
         if (core.value.isScanning) return
-        core.update { it.copy(isScanning = true, status = "Scanning local network…") }
+        core.update { it.copy(isScanning = true, status = if (quiet) it.status else "Scanning local network…") }
         cast.search()
         scope.launch {
-            val found = multicast.during { service.discover(timeoutMs = 3000) }
+            val (found, error) = multicast.during { service.discover(timeoutMs = 3000) }
             if (demo) return@launch core.update { it.copy(isScanning = false) }
             core.update { c ->
                 val lights = c.lights.toMutableList()
@@ -307,7 +318,13 @@ class Hub(
                     val i = lights.indexOfFirst { it.sameMac(fresh.macAddress) || it.ipAddress == fresh.ipAddress }
                     if (i >= 0) lights[i] = lights[i].withProbe(fresh) else lights += fresh
                 }
-                c.copy(lights = lights, isScanning = false, status = "Scan complete · ${lights.size} device(s)")
+                val msg = when {
+                    found.isNotEmpty() -> "Found ${found.size} light${if (found.size == 1) "" else "s"}"
+                    quiet -> c.status
+                    error != null -> "Couldn't search this network: $error"
+                    else -> "No lights answered. Check they're on and on the same Wi-Fi as this phone, or add one by its IP address."
+                }
+                c.copy(lights = lights, isScanning = false, status = msg)
             }
             saveDevices()
         }
@@ -326,7 +343,7 @@ class Hub(
             // A light that moved to a new IP: rediscover its protocol and match by MAC.
             val missing = results.filter { (t, r) -> r == null && SmartLight.normalizedMac(t.macAddress).isNotEmpty() }.map { it.first.protocol }.distinct()
             if (missing.isNotEmpty()) {
-                val found = multicast.during { service.discover(missing, 1500) }
+                val found = multicast.during { service.discover(missing, 1500).lights }
                 for (i in results.indices) {
                     val (t, r) = results[i]
                     if (r == null) found.firstOrNull { it.sameMac(t.macAddress) }?.let { results[i] = t to it }

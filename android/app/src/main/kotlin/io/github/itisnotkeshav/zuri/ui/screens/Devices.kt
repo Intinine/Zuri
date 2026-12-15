@@ -68,7 +68,7 @@ fun DevicesScreen(s: UiState) {
     ScreenColumn {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Brand(Modifier.weight(1f))
-            ZIconButton("refresh", { hub.refreshAll() }, tone = Tone.Secondary)
+            ZIconButton("refresh", { hub.refresh() }, tone = Tone.Secondary)
             Spacer(Modifier.width(8.dp))
             ZIconButton("plus", { nav.go(Route.Add) }, tone = Tone.Primary)
         }
@@ -91,7 +91,7 @@ fun DevicesScreen(s: UiState) {
             Note(msg, Modifier.clickable { hub.clearStatus(); env.hub.cast.clearError() })
         }
 
-        if (empty) EmptyDevices()
+        if (empty) EmptyDevices(s.isScanning)
 
         for (room in s.rooms) {
             val items = s.lights.filter { it.roomName.equals(room, ignoreCase = true) }.map { Item.L(it) } +
@@ -134,12 +134,12 @@ fun DevicesScreen(s: UiState) {
 }
 
 @Composable
-private fun EmptyDevices() {
+private fun EmptyDevices(scanning: Boolean) {
     val env = LocalEnv.current
     Panel(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             IconBadge("Bulb", null, size = 56.dp)
-            Text("Nothing here yet", style = Z.type.title.copy(fontSize = 22.sp), color = Z.c.ink)
+            Text(if (scanning) "Looking for devices…" else "Nothing here yet", style = Z.type.title.copy(fontSize = 22.sp), color = Z.c.ink)
             Text(
                 "Zuri looks for WiZ, Yeelight, LIFX, WLED and Hue lights, Atomberg fans and Cast speakers on your Wi-Fi. Nothing leaves your network.",
                 style = Z.type.body, color = Z.c.ink2,
