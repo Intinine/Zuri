@@ -19,11 +19,19 @@ function candidates() {
   for (const exe of exeNames) {
     if (process.platform === "win32") {
       for (const base of [env.LOCALAPPDATA, env.ProgramFiles, env["ProgramFiles(x86)"]]) {
-        if (base) list.push(join(base, "ZURI", exe));
+        if (base) list.push(join(base, "Zuri", exe), join(base, "ZURI", exe));
       }
     } else if (process.platform === "darwin") {
-      list.push(`/Applications/ZURI.app/Contents/MacOS/${exe}`);
-      if (env.HOME) list.push(join(env.HOME, `Applications/ZURI.app/Contents/MacOS/${exe}`));
+      list.push(
+        `/Applications/Zuri.app/Contents/MacOS/${exe}`,
+        `/Applications/ZURI.app/Contents/MacOS/${exe}`,
+      );
+      if (env.HOME) {
+        list.push(
+          join(env.HOME, `Applications/Zuri.app/Contents/MacOS/${exe}`),
+          join(env.HOME, `Applications/ZURI.app/Contents/MacOS/${exe}`),
+        );
+      }
     } else {
       list.push(`/usr/bin/${exe}`, `/usr/local/bin/${exe}`);
     }

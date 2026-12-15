@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ZURI",
+  "productName": "Zuri",
   "version": "2.0.0",
   "identifier": "io.zuri.desktop",
   "build": {
@@ -15,7 +15,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "ZURI",
+        "title": "Zuri",
         "width": 920,
         "height": 640,
         "minWidth": 760,

@@ -79,7 +79,7 @@ $Manifest = @"
     Version="$Version"
     ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>ZURI</DisplayName>
+    <DisplayName>Zuri</DisplayName>
     <PublisherDisplayName>Zuri Contributors</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -92,7 +92,7 @@ $Manifest = @"
   <Applications>
     <Application Id="Zuri" Executable="zuri.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="ZURI"
+        DisplayName="Zuri"
         Description="Local smart lighting controller"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
