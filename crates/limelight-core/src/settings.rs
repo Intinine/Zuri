@@ -35,6 +35,29 @@ impl ThemeMode {
     }
 }
 
+/// Which design the window wears. `Glass` follows [`ThemeMode`]; the others have one
+/// fixed palette each and paint an opaque window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub enum Theme {
+    #[default]
+    Glass,
+    Swiss,
+    Revu,
+    Poster,
+}
+
+impl<'de> Deserialize<'de> for Theme {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "swiss" => Ok(Self::Swiss),
+            "revu" => Ok(Self::Revu),
+            "poster" => Ok(Self::Poster),
+            _ => Ok(Self::Glass),
+        }
+    }
+}
+
 /// Studio background preset for legacy compatibility.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -85,6 +108,8 @@ pub struct AppSettings {
     pub last_loaded_model_path: String,
     #[serde(alias = "selected_bulb_mesh_name")]
     pub selected_bulb_mesh_name: String,
+    #[serde(alias = "theme")]
+    pub theme: Theme,
     #[serde(alias = "theme_mode")]
     pub theme_mode: ThemeMode,
     #[serde(alias = "ambient_tint_enabled")]
@@ -130,6 +155,7 @@ impl Default for AppSettings {
             studio_background: StudioBackground::Dark,
             last_loaded_model_path: String::new(),
             selected_bulb_mesh_name: String::new(),
+            theme: Theme::Glass,
             theme_mode: ThemeMode::Dark,
             ambient_tint_enabled: true,
             notifications_enabled: true,
@@ -176,7 +202,23 @@ mod tests {
         assert_eq!(parsed.auto_refresh_interval_seconds, 15);
         assert_eq!(parsed.studio_background, StudioBackground::Warm);
         assert_eq!(parsed.theme_mode, ThemeMode::Dark);
+        assert_eq!(parsed.theme, Theme::Glass, "older settings keep the glass look");
         assert_eq!(parsed.rooms.len(), 4);
         assert!(!parsed.demo_mode, "demo mode must default to off");
+    }
+
+    #[test]
+    fn theme_round_trips_and_unknown_names_fall_back_to_glass() {
+        for theme in [Theme::Glass, Theme::Swiss, Theme::Revu, Theme::Poster] {
+            let saved = AppSettings {
+                theme,
+                ..AppSettings::default()
+            };
+            let raw = serde_json::to_string(&saved).unwrap();
+            let parsed: AppSettings = serde_json::from_str(&raw).unwrap();
+            assert_eq!(parsed.theme, theme);
+        }
+        let parsed: AppSettings = serde_json::from_str(r#"{"Theme": "Neon"}"#).unwrap();
+        assert_eq!(parsed.theme, Theme::Glass);
     }
 }

@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import type {
   Automation,
   AutomationAction,
@@ -10,6 +9,7 @@ import type {
   SettingsDto,
 } from "../types";
 import { Icon } from "./Icons";
+import { PageHeader } from "./PageHeader";
 import { Switch } from "./Switch";
 
 interface AutomationsPaneProps {
@@ -71,29 +71,20 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
   onDelete,
   onRun,
 }) => {
-  const isLight = isLightTheme(settings.themeMode);
   const [draft, setDraft] = useState<Automation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
-  const accentCss = rgbToCss(settings.accentColor, 1);
-  const accentInk = contrastInk(settings.accentColor);
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/75" : "text-white/75";
-  const cardSurface = isLight
-    ? "bg-white/[0.72] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.07] border-white/[0.10]";
-  const divider = isLight ? "border-black/[0.08]" : "border-white/[0.09]";
-  const neutralBtn = isLight
-    ? "bg-black/[0.07] hover:bg-black/[0.12] text-[#141418]"
-    : "bg-white/[0.10] hover:bg-white/[0.17] text-white";
-  const field = `h-[32px] px-2.5 rounded-[10px] border text-[12.5px] outline-none transition-colors ${
-    isLight
-      ? "bg-white/85 border-black/15 text-[#141418] focus:border-black/40"
-      : "bg-black/25 border-white/15 text-white focus:border-white/40 [color-scheme:dark]"
-  }`;
-  const errorColor = isLight ? "#b42318" : "#ff8a80";
+  const accentCss = "var(--accent-color)";
+  const accentInk = "var(--on-accent)";
+  const primaryText = "text-ink";
+  const mutedText = "text-ink/75";
+  const cardSurface = "surface";
+  const divider = "border-hairline";
+  const neutralBtn = "btn-quiet";
+  const field = `h-[32px] px-2.5 rounded-control border text-[12.5px] outline-none transition-colors field`;
+  const errorColor = "var(--danger)";
 
   const lightName = (key: string) =>
     lights.find((l) => lightKey(l) === key || l.ipAddress === key)?.displayName ?? "a removed light";
@@ -157,7 +148,6 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
         lights={lights}
         fans={fans}
         castDevices={castDevices}
-        isLight={isLight}
         field={field}
         neutralBtn={neutralBtn}
         cardSurface={cardSurface}
@@ -176,17 +166,13 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
   }
 
   return (
-    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div className="min-w-0">
-          <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight ${primaryText}`}>
-            Automations
-          </h2>
-          <p className={`text-[12.5px] mt-1 ${mutedText}`}>
-            Change lights, fans and speakers at set times. They run while Zuri is open or in the
-            tray.
-          </p>
-        </div>
+    <div className="h-full flex flex-col p-1 pb-[var(--dock-clearance)] overflow-y-auto limelight-scroll">
+      <PageHeader
+        theme={settings.theme}
+        title="Automations"
+        count={settings.automations.length}
+        note="Change lights, fans and speakers at set times. They run while Zuri is open or in the tray."
+      >
         <button
           type="button"
           onClick={() => setDraft(blankAutomation())}
@@ -196,11 +182,11 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
           <Icon name="plus" className="w-[14px] h-[14px]" />
           New
         </button>
-      </div>
+      </PageHeader>
 
       {!settings.minimizeToTray && settings.automations.some((a) => a.enabled) && (
         <p
-          className={`text-[12px] mb-3 px-3 py-2 rounded-xl border ${cardSurface} ${primaryText}`}
+          className={`text-[12px] mb-3 px-3 py-2 rounded-pop border ${cardSurface} ${primaryText}`}
         >
           Closing the window quits Zuri, so automations stop until you open it again. Turn on
           “Keep running in the tray” in Settings to keep them going.
@@ -208,7 +194,7 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
       )}
 
       {settings.automations.length === 0 ? (
-        <div className={`rounded-[20px] border ${cardSurface}`}>
+        <div className={`rounded-card border ${cardSurface}`}>
           <div className="px-[var(--space-card-x)] py-8 flex flex-col items-center text-center gap-2">
             <Icon name="sparkles" className={`w-7 h-7 ${mutedText}`} />
             <p className={`text-[14px] font-semibold ${primaryText}`}>No automations yet</p>
@@ -224,12 +210,12 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
             <li
               key={a.id}
               style={{ "--i": i } as React.CSSProperties}
-              className={`animate-rise rounded-[20px] border ${cardSurface} ${a.enabled ? "" : "opacity-70"}`}
+              className={`animate-rise rounded-card border ${cardSurface} ${a.enabled ? "" : "opacity-70"}`}
             >
               <div className="flex items-center gap-3.5 px-[var(--space-card-x)] py-3.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2.5">
-                    <span className={`text-[20px] font-semibold tabular-nums ${primaryText}`}>
+                    <span className={`figure text-[20px] font-semibold tabular-nums ${primaryText}`}>
                       {formatTime(a.minuteOfDay)}
                     </span>
                     <span className={`text-[14px] font-semibold truncate ${primaryText}`}>
@@ -242,7 +228,6 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
                   checked={a.enabled}
                   label={`${a.name} enabled`}
                   accentCss={accentCss}
-                  isLight={isLight}
                   onChange={(next) => toggleEnabled(a, next)}
                 />
               </div>
@@ -259,14 +244,14 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
                         setPendingDelete(null);
                       }}
                       style={{ backgroundColor: errorColor, color: "#fff" }}
-                      className="press h-[30px] px-3 rounded-[10px] text-[12px] font-semibold cursor-pointer shrink-0"
+                      className="press h-[30px] px-3 rounded-control text-[12px] font-semibold cursor-pointer shrink-0"
                     >
                       Delete
                     </button>
                     <button
                       type="button"
                       onClick={() => setPendingDelete(null)}
-                      className={`press h-[30px] px-3 rounded-[10px] text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
+                      className={`press h-[30px] px-3 rounded-control text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
                     >
                       Keep
                     </button>
@@ -276,14 +261,14 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
                     <button
                       type="button"
                       onClick={() => run(a)}
-                      className={`press h-[30px] px-3 rounded-[10px] text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
+                      className={`press h-[30px] px-3 rounded-control text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
                     >
                       Run now
                     </button>
                     <button
                       type="button"
                       onClick={() => setDraft(structuredClone(a))}
-                      className={`press h-[30px] px-3 rounded-[10px] text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
+                      className={`press h-[30px] px-3 rounded-control text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
                     >
                       Edit
                     </button>
@@ -292,7 +277,7 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
                       aria-label={`Delete ${a.name}`}
                       title="Delete"
                       onClick={() => setPendingDelete(a.id)}
-                      className={`press h-[30px] w-[30px] rounded-[10px] flex items-center justify-center cursor-pointer shrink-0 ${neutralBtn}`}
+                      className={`press h-[30px] w-[30px] rounded-control flex items-center justify-center cursor-pointer shrink-0 ${neutralBtn}`}
                     >
                       <Icon name="trash" className="w-[14px] h-[14px]" />
                     </button>
@@ -318,7 +303,6 @@ interface AutomationEditorProps {
   lights: LightDto[];
   fans: FanDto[];
   castDevices: CastDeviceDto[];
-  isLight: boolean;
   field: string;
   neutralBtn: string;
   cardSurface: string;
@@ -338,7 +322,6 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
   lights,
   fans,
   castDevices,
-  isLight,
   field,
   neutralBtn,
   cardSurface,
@@ -350,11 +333,11 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
   fanName,
   castName,
 }) => {
-  const accentCss = rgbToCss(settings.accentColor, 1);
-  const accentInk = contrastInk(settings.accentColor);
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/75" : "text-white/75";
-  const divider = isLight ? "border-black/[0.08]" : "border-white/[0.09]";
+  const accentCss = "var(--accent-color)";
+  const accentInk = "var(--on-accent)";
+  const primaryText = "text-ink";
+  const mutedText = "text-ink/75";
+  const divider = "border-hairline";
   const label = `text-[12px] font-medium w-[64px] shrink-0 ${mutedText}`;
 
   const setAction = (index: number, action: AutomationAction) =>
@@ -382,12 +365,12 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col p-1 overflow-y-auto limelight-scroll">
-      <h2 className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight mb-4 ${primaryText}`}>
+    <div className="h-full flex flex-col p-1 pb-[var(--dock-clearance)] overflow-y-auto limelight-scroll">
+      <h2 className={`shrink-0 text-[clamp(18px,2vw,24px)] font-semibold leading-tight mb-4 ${primaryText}`}>
         {isNew ? "New automation" : "Edit automation"}
       </h2>
 
-      <div className={`rounded-[20px] border ${cardSurface}`}>
+      <div className={`rounded-card border ${cardSurface}`}>
         <div className="px-[var(--space-card-x)] py-3.5 flex flex-col gap-3">
           <label className="flex items-center gap-3">
             <span className={label}>Name</span>
@@ -424,7 +407,7 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
                   aria-pressed={on}
                   onClick={() => onChange({ ...draft, days: draft.days ^ (1 << i) })}
                   style={on ? { backgroundColor: accentCss, color: accentInk } : undefined}
-                  className={`press h-[30px] w-[40px] rounded-[10px] text-[12px] font-semibold cursor-pointer ${
+                  className={`press h-[30px] w-[40px] rounded-control text-[12px] font-semibold cursor-pointer ${
                     on ? "" : neutralBtn
                   }`}
                 >
@@ -608,7 +591,7 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
                   onClick={() =>
                     onChange({ ...draft, actions: draft.actions.filter((_, i) => i !== index) })
                   }
-                  className={`press h-[32px] w-[32px] rounded-[10px] flex items-center justify-center cursor-pointer ml-auto ${neutralBtn}`}
+                  className={`press h-[32px] w-[32px] rounded-control flex items-center justify-center cursor-pointer ml-auto ${neutralBtn}`}
                 >
                   <Icon name="trash" className="w-[14px] h-[14px]" />
                 </button>
@@ -623,7 +606,7 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
                 actions: [...draft.actions, actionOfKind("lights")],
               })
             }
-            className={`press self-start h-[30px] px-3 rounded-[10px] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer ${neutralBtn}`}
+            className={`press self-start h-[30px] px-3 rounded-control text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer ${neutralBtn}`}
           >
             <Icon name="plus" className="w-[13px] h-[13px]" />
             Add action

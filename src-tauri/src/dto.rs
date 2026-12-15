@@ -2,7 +2,7 @@ use limelight_atomberg::{Fan, FanState};
 use limelight_cast::{CastDevice, CastKind};
 use limelight_core::{
     ALL_SCENES, AppSettings, Automation, DeviceMeta, LightIconKind, LightMode, Rgb, SmartLight,
-    ThemeMode,
+    Theme, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
 use std::net::Ipv4Addr;
@@ -91,6 +91,7 @@ impl From<&SmartLight> for LightDto {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsDto {
+    pub theme: Theme,
     pub theme_mode: ThemeMode,
     pub transparency_enabled: bool,
     pub window_opacity: f64,
@@ -108,6 +109,7 @@ pub struct SettingsDto {
 impl From<&AppSettings> for SettingsDto {
     fn from(s: &AppSettings) -> Self {
         Self {
+            theme: s.theme,
             theme_mode: s.theme_mode,
             transparency_enabled: s.transparency_enabled,
             window_opacity: s.window_opacity,
@@ -126,6 +128,7 @@ impl From<&AppSettings> for SettingsDto {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPatch {
+    pub theme: Option<Theme>,
     pub theme_mode: Option<ThemeMode>,
     pub transparency_enabled: Option<bool>,
     pub window_opacity: Option<f64>,

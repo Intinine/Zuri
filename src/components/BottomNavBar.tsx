@@ -1,12 +1,11 @@
 import React, { useEffect } from "react";
-import { contrastInk, rgbToCss } from "../lib/color";
-import type { NavTab, Rgb } from "../types";
+import type { NavTab, Theme } from "../types";
 import { Icon, type IconName } from "./Icons";
 
 interface BottomNavBarProps {
   activeTab: NavTab;
-  isLight: boolean;
-  accentColor: Rgb;
+  theme: Theme;
+  counts: Partial<Record<NavTab, number>>;
   onChange: (tab: NavTab) => void;
 }
 
@@ -16,15 +15,8 @@ const TABS: { id: NavTab; label: string; icon: IconName; shortcut: string }[] = 
   { id: "settings", label: "Settings", icon: "sliders", shortcut: "3" },
 ];
 
-export const BottomNavBar: React.FC<BottomNavBarProps> = ({
-  activeTab,
-  isLight,
-  accentColor,
-  onChange,
-}) => {
-  const pillBg = rgbToCss(accentColor, 1);
-  const pillInk = contrastInk(accentColor);
-
+/** Primary navigation. Glass and Revu: a floating pill. Swiss: an indexed bar. Poster: huge words. */
+export const BottomNavBar: React.FC<BottomNavBarProps> = ({ activeTab, theme, counts, onChange }) => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -38,6 +30,40 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onChange]);
 
+  const tabProps = (tab: (typeof TABS)[number]) => ({
+    type: "button" as const,
+    "aria-label": `${tab.label} (Ctrl+${tab.shortcut})`,
+    "aria-current": activeTab === tab.id ? ("page" as const) : undefined,
+    onClick: () => onChange(tab.id),
+  });
+
+  if (theme === "Poster") {
+    return (
+      <nav aria-label="Primary navigation" className="poster-nav">
+        {TABS.map((tab) => (
+          <button key={tab.id} {...tabProps(tab)}>
+            {tab.label}
+            {activeTab === tab.id && counts[tab.id] ? <sup>{counts[tab.id]}</sup> : null}
+          </button>
+        ))}
+      </nav>
+    );
+  }
+
+  if (theme === "Swiss") {
+    return (
+      <nav aria-label="Primary navigation" className="swiss-nav">
+        {TABS.map((tab, i) => (
+          <button key={tab.id} {...tabProps(tab)}>
+            <span className="text-[11px] opacity-70 tabular-nums">0{i + 1}</span>
+            <span className="text-[14px] font-semibold">{tab.label}</span>
+          </button>
+        ))}
+      </nav>
+    );
+  }
+
+  const labelled = theme === "Revu";
   return (
     <div
       style={{ bottom: "var(--dock-bottom-margin)" }}
@@ -45,11 +71,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     >
       <nav
         aria-label="Primary navigation"
-        className={`pointer-events-auto relative max-w-full p-2 rounded-[20px] border backdrop-blur-xl shadow-lg transition-colors ${
-          isLight
-            ? "bg-white/86 border-black/[0.12] shadow-black/[0.10]"
-            : "bg-[#181920]/84 border-white/[0.16] shadow-black/45"
-        }`}
+        className="dock pointer-events-auto relative max-w-full p-2 border backdrop-blur-xl shadow-lg transition-colors"
       >
         <div className="flex items-center gap-1.5">
           {TABS.map((tab) => {
@@ -57,21 +79,11 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
             return (
               <button
                 key={tab.id}
-                type="button"
-                aria-label={`${tab.label} (Ctrl+${tab.shortcut})`}
-                aria-current={isActive ? "page" : undefined}
-                onClick={() => onChange(tab.id)}
-                style={
+                {...tabProps(tab)}
+                className={`group/nav press relative h-[40px] flex items-center justify-center rounded-dock-item transition-[background-color,color,padding,transform] duration-[var(--dur-slow)] ease-[var(--ease-spring-soft)] cursor-pointer ${
                   isActive
-                    ? { backgroundColor: pillBg, color: pillInk }
-                    : { backgroundColor: "transparent" }
-                }
-                className={`group/nav press relative h-[40px] flex items-center justify-center rounded-[14px] transition-[background-color,color,padding,transform] duration-[var(--dur-slow)] ease-[var(--ease-spring-soft)] cursor-pointer ${
-                  isActive
-                    ? "px-4 shadow-sm font-semibold"
-                    : isLight
-                      ? "px-3 text-[#141418]/78 hover:text-[#141418] hover:bg-black/[0.06]"
-                      : "px-3 text-white/80 hover:text-white hover:bg-white/[0.08]"
+                    ? "dock-active px-4 font-semibold"
+                    : "px-3 text-ink/80 hover:text-ink hover:bg-wash"
                 }`}
               >
                 <Icon
@@ -82,7 +94,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 />
                 <span
                   className={`grid transition-[grid-template-columns,opacity,margin] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${
-                    isActive
+                    isActive || labelled
                       ? "grid-cols-[1fr] opacity-100 ml-2"
                       : "grid-cols-[0fr] opacity-0 ml-0"
                   }`}
@@ -91,7 +103,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                     {tab.label}
                   </span>
                 </span>
-                {!isActive && (
+                {!isActive && !labelled && (
                   <span
                     aria-hidden="true"
                     className="pointer-events-none opacity-0 delay-0 group-hover/nav:opacity-100 group-hover/nav:delay-[400ms] group-focus-visible/nav:opacity-100 group-focus-visible/nav:delay-[400ms] transition-opacity duration-150 motion-reduce:transition-none motion-reduce:delay-0 absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#141418] text-white text-[11px] font-medium whitespace-nowrap shadow-md"

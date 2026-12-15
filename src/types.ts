@@ -1,4 +1,6 @@
 export type LightMode = "White" | "Temperature" | "Color" | "Scene";
+/** The window's design. Glass follows `ThemeMode`; the others have one palette each. */
+export type Theme = "Glass" | "Swiss" | "Revu" | "Poster";
 export type ThemeMode = "Dark" | "Light" | "System";
 export type NavTab = "devices" | "automations" | "settings";
 
@@ -39,6 +41,7 @@ export interface LightDto {
 }
 
 export interface SettingsDto {
+  theme: Theme;
   themeMode: ThemeMode;
   transparencyEnabled: boolean;
   windowOpacity: number;
@@ -55,6 +58,7 @@ export interface SettingsDto {
 }
 
 export interface SettingsPatch {
+  theme?: Theme;
   themeMode?: ThemeMode;
   transparencyEnabled?: boolean;
   windowOpacity?: number;

@@ -6,54 +6,48 @@ import type {
   FanCommand,
   FanDto,
   LightDto,
-  NavTab,
   SettingsDto,
 } from "../types";
-import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import { castIcon, castKindLabel, fanSpinSeconds, fanStatus } from "../lib/devices";
-import { BottomNavBar } from "./BottomNavBar";
+import { CAST_GLOW, FAN_GLOW } from "../lib/theme";
 import { DeviceTile } from "./DeviceTile";
 import { Icon } from "./Icons";
 import { LightTile } from "./LightTile";
+import { PageHeader } from "./PageHeader";
 
 type RoomDevice =
   | { kind: "light"; light: LightDto }
   | { kind: "fan"; fan: FanDto }
   | { kind: "cast"; device: CastDeviceDto };
 
-interface LeftSidebarProps {
+interface DevicesPaneProps {
   lights: LightDto[];
   fans: FanDto[];
   cast: CastDto;
-  /** What the right pane shows; null outside the Devices tab. */
-  selection: DeviceSelection | null;
-  activeTab: NavTab;
   settings: SettingsDto;
-  onSelectTab: (tab: NavTab) => void;
-  onSelect: (selection: DeviceSelection) => void;
+  isLight: boolean;
+  /** Opens a device, or the Add device panel, in place of this list. */
+  onOpen: (target: DeviceSelection) => void;
   onTogglePower: (ip: string, isOn: boolean) => void;
   onToggleRoomPower: (room: string, isOn: boolean) => void;
   onFanCommand: (id: string, command: FanCommand) => void;
   onCastToggle: (id: string) => void;
 }
 
-export const LeftSidebar: React.FC<LeftSidebarProps> = ({
+export const DevicesPane: React.FC<DevicesPaneProps> = ({
   lights,
   fans,
   cast,
-  selection,
-  activeTab,
   settings,
-  onSelectTab,
-  onSelect,
+  isLight,
+  onOpen,
   onTogglePower,
   onToggleRoomPower,
   onFanCommand,
   onCastToggle,
 }) => {
   const [collapsedRooms, setCollapsedRooms] = useState<Record<string, boolean>>({});
-  const isLight = isLightTheme(settings.themeMode);
-  const accentCss = rgbToCss(settings.accentColor, 1);
+  const accentCss = "var(--accent-color)";
 
   const roomMap = new Map<string, RoomDevice[]>();
   const addToRoom = (raw: string, entry: RoomDevice) => {
@@ -90,49 +84,35 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     setCollapsedRooms((prev) => ({ ...prev, [roomName]: !prev[roomName] }));
   };
 
-  const openAdd = () => {
-    onSelectTab("devices");
-    onSelect({ kind: "add" });
-  };
-  const isSelected = (kind: DeviceSelection["kind"], id: string) =>
-    activeTab === "devices" && selection?.kind === kind && "id" in selection && selection.id === id;
-  const hasAnything = lights.length > 0 || fans.length > 0 || cast.devices.length > 0;
+  const openAdd = () => onOpen({ kind: "add" });
+  const deviceCount = lights.length + fans.length + cast.devices.length;
+  const hasAnything = deviceCount > 0;
 
   return (
-    <div className="relative w-[50%] min-w-[295px] max-w-[660px] h-full flex flex-col">
-      <div className="flex items-center justify-between gap-3 mb-5 pr-1.5">
-        <h1
-          className={`text-[clamp(22px,2.7vw,32px)] font-semibold leading-none tracking-[-0.02em] ${
-            isLight ? "text-[#141418]" : "text-white"
-          }`}
-        >
-          Zuri
-        </h1>
+    <div className="h-full flex flex-col p-1">
+      <PageHeader
+        theme={settings.theme}
+        title={settings.theme === "Glass" ? "Zuri" : "Devices"}
+        count={deviceCount}
+      >
         <button
           type="button"
           onClick={openAdd}
-          aria-pressed={activeTab === "devices" && selection?.kind === "add"}
-          className={`press h-[30px] px-3 rounded-xl text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer ${
-            isLight
-              ? "bg-black/[0.07] hover:bg-black/[0.12] text-[#141418]"
-              : "bg-white/[0.10] hover:bg-white/[0.17] text-white"
-          }`}
+          className="press h-[30px] px-3 rounded-xl text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer btn-quiet"
         >
           <Icon name="plus" className="w-[14px] h-[14px]" />
           Add device
         </button>
-      </div>
+      </PageHeader>
 
-      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll px-1.5 pt-1">
+      <div className="flex-1 min-h-0 overflow-y-auto limelight-scroll px-1 pt-1">
         {!hasAnything ? (
           <div
             style={{ paddingBottom: "var(--dock-clearance)" }}
             className="pt-8 flex flex-col items-center justify-center text-center gap-3"
           >
             <p
-              className={`text-[15px] font-semibold ${
-                isLight ? "text-[#141418]" : "text-white"
-              }`}
+              className="text-[15px] font-semibold text-ink"
             >
               No devices found yet
             </p>
@@ -141,7 +121,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               onClick={openAdd}
               style={{
                 backgroundColor: accentCss,
-                color: contrastInk(settings.accentColor),
+                color: "var(--on-accent)",
               }}
               className="h-[30px] px-4 rounded-xl text-[12px] font-semibold transition-opacity hover:opacity-90 cursor-pointer"
             >
@@ -175,9 +155,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <div key={roomName}>
                   {idx > 0 && (
                     <div
-                      className={`h-[1px] w-full mt-[calc(var(--space-group)/2)] mb-[var(--space-group)] ${
-                        isLight ? "bg-black/[0.11]" : "bg-white/[0.14]"
-                      }`}
+                      className="h-[1px] w-full mt-[calc(var(--space-group)/2)] mb-[var(--space-group)] bg-line"
                     />
                   )}
 
@@ -192,14 +170,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       <span
                         className={`transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
                           isCollapsed ? "-rotate-90" : "rotate-0"
-                        } ${isLight ? "text-[#141418]/75" : "text-white/80"}`}
+                        } text-ink/75`}
                       >
                         <Icon name="chevron" className="w-4 h-4" />
                       </span>
                       <h2
-                        className={`text-[clamp(15px,1.7vw,20px)] font-semibold leading-tight truncate ${
-                          isLight ? "text-[#141418]" : "text-white"
-                        }`}
+                        className="room-name text-[clamp(15px,1.7vw,20px)] font-semibold leading-tight truncate text-ink"
                       >
                         {roomName}
                       </h2>
@@ -209,9 +185,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       {roomLights.length > 0 && (
                         <span
                           title="Average brightness of active lights in room"
-                          className={`inline-flex items-center gap-1 text-[12px] font-medium tabular-nums ${
-                            isLight ? "text-[#141418]/80" : "text-white/84"
-                          }`}
+                          className="inline-flex items-center gap-1 text-[12px] font-medium tabular-nums text-ink/80"
                         >
                           <Icon name="sun" className="w-3.5 h-3.5" />
                           <span>{onLights.length > 0 ? `${avgBrightness}%` : "Off"}</span>
@@ -234,23 +208,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             allOn
                               ? { backgroundColor: accentCss }
                               : someOn
-                                ? { backgroundColor: rgbToCss(settings.accentColor, 0.50) }
+                                ? { backgroundColor: "color-mix(in srgb, var(--accent-color) 50%, transparent)" }
                                 : undefined
                           }
-                          className={`press relative w-[40px] h-[22px] rounded-full cursor-pointer ${
+                          className={`press relative w-[40px] h-[22px] rounded-knob cursor-pointer ${
                             allOn || someOn
                               ? ""
-                              : isLight
-                                ? "bg-black/[0.18]"
-                                : "bg-white/[0.22]"
+                              : "bg-switch-off"
                           }`}
                         >
                           {someOn ? (
-                            <span className="animate-pop absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[11px] h-[2.5px] rounded-full bg-white shadow-xs" />
+                            <span className="animate-pop absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[11px] h-[2.5px] rounded-full bg-knob-on shadow-xs" />
                           ) : (
                             <span
-                              className={`absolute top-[3px] left-[3px] w-[16px] h-[16px] rounded-full bg-white shadow-xs transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
-                                allOn ? "translate-x-[18px]" : "translate-x-0"
+                              className={`absolute top-[3px] left-[3px] w-[16px] h-[16px] rounded-knob shadow-xs transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] ${
+                                allOn ? "translate-x-[18px] bg-knob-on" : "translate-x-0 bg-knob"
                               }`}
                             />
                           )}
@@ -260,10 +232,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   </div>
 
                   {!isCollapsed && (
-                    <div className="grid grid-cols-2 gap-3 mb-1">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 mb-1">
                       {roomDevices.map((entry, tileIdx) => {
-                        const isLoneLast =
-                          roomDevices.length % 2 === 1 && tileIdx === roomDevices.length - 1;
                         const key =
                           entry.kind === "light"
                             ? `light:${entry.light.ipAddress}`
@@ -275,19 +245,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           <div
                             key={key}
                             style={{ "--i": tileIdx } as React.CSSProperties}
-                            className={`animate-rise ${isLoneLast ? "col-span-2" : ""}`}
+                            className="animate-rise"
                           >
                             {entry.kind === "light" && (
                               <LightTile
                                 light={entry.light}
-                                isSelected={isSelected("light", entry.light.ipAddress)}
                                 isLightMode={isLight}
-                                accentColor={settings.accentColor}
                                 onTogglePower={onTogglePower}
-                                onSelectOnly={(ip) => {
-                                  onSelectTab("devices");
-                                  onSelect({ kind: "light", id: ip });
-                                }}
+                                onOpen={() => onOpen({ kind: "light", id: entry.light.ipAddress })}
                               />
                             )}
                             {entry.kind === "fan" && (() => {
@@ -301,18 +266,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                   active={on}
                                   disabled={!fan.online}
                                   spinSeconds={fanSpinSeconds(fan.state?.speed ?? 1)}
-                                  isSelected={isSelected("fan", fan.id)}
-                                  accentColor={settings.accentColor}
+                                  glow={FAN_GLOW}
                                   actionLabel={
                                     on ? `Turn off ${fan.displayName}` : `Turn on ${fan.displayName}`
                                   }
                                   onAction={() =>
                                     onFanCommand(fan.id, { kind: "power", value: !on })
                                   }
-                                  onSelect={() => {
-                                    onSelectTab("devices");
-                                    onSelect({ kind: "fan", id: fan.id });
-                                  }}
+                                  onOpen={() => onOpen({ kind: "fan", id: fan.id })}
                                 />
                               );
                             })()}
@@ -332,18 +293,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                   }
                                   icon={device.iconType || castIcon(device)}
                                   active={playing || connecting}
-                                  isSelected={isSelected("cast", device.id)}
-                                  accentColor={settings.accentColor}
+                                  glow={CAST_GLOW}
                                   actionLabel={
                                     playing || connecting
                                       ? `Stop casting to ${device.displayName}`
                                       : `Cast laptop audio to ${device.displayName}`
                                   }
                                   onAction={() => onCastToggle(device.id)}
-                                  onSelect={() => {
-                                    onSelectTab("devices");
-                                    onSelect({ kind: "cast", id: device.id });
-                                  }}
+                                  onOpen={() => onOpen({ kind: "cast", id: device.id })}
                                 />
                               );
                             })()}
@@ -358,13 +315,6 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
         )}
       </div>
-
-      <BottomNavBar
-        activeTab={activeTab}
-        isLight={isLight}
-        accentColor={settings.accentColor}
-        onChange={onSelectTab}
-      />
     </div>
   );
 };
