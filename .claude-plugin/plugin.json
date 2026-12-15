@@ -1,0 +1,12 @@
+{
+  "name": "zuri",
+  "version": "2.0.0",
+  "description": "Control WiZ, Yeelight, LIFX, WLED and Hue lights, Atomberg fans and Google Cast audio on your local network through the ZURI app's MCP server. Requires the ZURI app to be installed.",
+  "author": {
+    "name": "Intinine"
+  },
+  "homepage": "https://github.com/Intinine/Zuri",
+  "repository": "https://github.com/Intinine/Zuri",
+  "license": "MIT",
+  "keywords": ["smart-home", "lights", "wiz", "lifx", "yeelight", "wled", "hue", "mcp"]
+}
