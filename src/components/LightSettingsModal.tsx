@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import { castIcon, castKindLabel } from "../lib/devices";
 import type { CastDeviceDto, FanDto, IconMetaDto, LightDto, SettingsDto } from "../types";
 import { Icon } from "./Icons";
@@ -65,10 +64,8 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
   const [name, setName] = useState(fields.displayName);
   const [room, setRoom] = useState(fields.room);
   const [iconType, setIconType] = useState(fields.iconType);
-
-  const isLight = isLightTheme(settings.themeMode);
-  const accentCss = rgbToCss(settings.accentColor, 1);
-  const accentInk = contrastInk(settings.accentColor);
+  const accentCss = "var(--accent-color)";
+  const accentInk = "var(--on-accent)";
 
   const baseRooms = settings.rooms.some((r) => r.toLowerCase() === "default")
     ? settings.rooms
@@ -103,9 +100,7 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const secondaryBtn = isLight
-    ? "bg-black/[0.08] hover:bg-black/[0.14] text-[#141418]"
-    : "bg-white/[0.12] hover:bg-white/[0.20] text-white";
+  const secondaryBtn = "btn-quiet";
 
   return (
     <div
@@ -117,16 +112,12 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
         aria-modal="true"
         aria-label={fields.title}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-[460px] max-h-[calc(100vh-44px)] rounded-2xl border backdrop-blur-xl p-5 flex flex-col shadow-2xl ${
-          isLight
-            ? "bg-[#f4f6fa]/[0.95] border-black/[0.12] text-[#141418]"
-            : "bg-[#1a1a22]/[0.95] border-white/[0.16] text-white"
-        }`}
+        className="w-full max-w-[460px] max-h-[calc(100vh-44px)] rounded-2xl border backdrop-blur-xl p-5 flex flex-col shadow-2xl popover"
       >
         <div className="flex items-center justify-between gap-3">
           <div>
             <h3 className="text-[19px] font-semibold leading-tight">{fields.title}</h3>
-            <p className={`text-[12px] ${isLight ? "text-[#141418]/65" : "text-white/65"}`}>
+            <p className="text-[12px] text-ink/65">
               {fields.subtitle}
             </p>
           </div>
@@ -141,9 +132,7 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
 
         <div className="mt-3 flex-1 min-h-0 overflow-y-auto zuri-scroll pr-0.5">
           <label
-            className={`block text-[12.5px] font-semibold mb-1 ${
-              isLight ? "text-[#141418]/80" : "text-white/80"
-            }`}
+            className="block text-[12.5px] font-semibold mb-1 text-ink/80"
           >
             Name
           </label>
@@ -151,18 +140,12 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={`w-full h-[32px] px-3 rounded-xl border text-[13px] outline-none ${
-              isLight
-                ? "bg-white/80 border-black/15 text-[#141418] focus:border-black/40"
-                : "bg-black/30 border-white/15 text-white focus:border-white/40"
-            }`}
+            className="w-full h-[32px] px-3 rounded-xl border text-[13px] outline-none field"
           />
 
           <div className="mt-2.5">
             <label
-              className={`block text-[12.5px] font-semibold mb-1.5 ${
-                isLight ? "text-[#141418]/80" : "text-white/80"
-              }`}
+              className="block text-[12.5px] font-semibold mb-1.5 text-ink/80"
             >
               Room
             </label>
@@ -188,9 +171,7 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
 
           <div className="mt-3">
             <label
-              className={`block text-[12.5px] font-semibold mb-1.5 ${
-                isLight ? "text-[#141418]/80" : "text-white/80"
-              }`}
+              className="block text-[12.5px] font-semibold mb-1.5 text-ink/80"
             >
               Icon Picker
             </label>
@@ -208,14 +189,10 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
                         ? { borderColor: accentCss }
                         : undefined
                     }
-                    className={`h-[56px] rounded-xl border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    className={`h-[56px] rounded-pop border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                       selected
-                        ? isLight
-                          ? "bg-black/[0.08] border-[1.5px]"
-                          : "bg-white/[0.16] border-[1.5px]"
-                        : isLight
-                          ? "bg-black/[0.04] hover:bg-black/[0.08] border-black/[0.09]"
-                          : "bg-white/[0.055] hover:bg-white/[0.10] border-white/[0.11]"
+                        ? "bg-wash-strong border-[1.5px]"
+                        : "bg-ink/5 hover:bg-wash border-hairline"
                     }`}
                   >
                     <div
@@ -227,9 +204,7 @@ export const LightSettingsModal: React.FC<LightSettingsModalProps> = ({
                       className={`w-[26px] h-[26px] rounded-full flex items-center justify-center ${
                         selected
                           ? ""
-                          : isLight
-                            ? "bg-black/[0.08] text-[#141418]"
-                            : "bg-white/[0.14] text-white"
+                          : "bg-wash text-ink"
                       }`}
                     >
                       <Icon name={meta.id} className="w-[15px] h-[15px]" />

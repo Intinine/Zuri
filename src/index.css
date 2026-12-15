@@ -8,8 +8,129 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Inter Tight";
+  src: url("./assets/fonts/InterTight.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist";
+  src: url("./assets/fonts/Geist.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./assets/fonts/GeistMono.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("./assets/fonts/InstrumentSerif.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mona Sans";
+  src: url("./assets/fonts/MonaSans.ttf") format("truetype");
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+/* Colour and shape names the components use. Each theme below sets the variables behind them. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-line: var(--line);
+  --color-hairline: var(--hairline);
+  --color-wash: var(--wash);
+  --color-wash-strong: var(--wash-strong);
+  --color-switch-off: var(--switch-off);
+  --color-knob: var(--knob);
+  --color-knob-on: var(--knob-on);
+  --color-danger: var(--danger);
+  --color-halo: var(--halo);
+  --radius-card: var(--r-card);
+  --radius-pop: var(--r-pop);
+  --radius-control: var(--r-control);
+  --radius-knob: var(--r-knob);
+  --radius-dock-item: var(--r-dock-item);
+}
+
+@utility surface {
+  background-color: var(--card);
+  border-color: var(--card-line);
+  border-width: var(--border-w);
+  box-shadow: var(--card-shadow);
+}
+
+@utility popover {
+  background-color: var(--pop);
+  border-color: var(--pop-line);
+  border-width: var(--border-w);
+  color: var(--ink);
+}
+
+@utility field {
+  background-color: var(--field);
+  border-color: color-mix(in srgb, var(--ink) 15%, transparent);
+  color: var(--ink);
+  &::placeholder {
+    color: color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  &:focus {
+    border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+  }
+}
+
+@utility btn-quiet {
+  background-color: var(--wash);
+  color: var(--ink);
+  box-shadow: var(--btn-outline);
+  &:hover {
+    background-color: var(--wash-strong);
+  }
+}
+
 :root {
   color-scheme: dark;
+
+  --ink: #ffffff;
+  --on-ink: #111115;
+  --line: rgba(255, 255, 255, 0.14);
+  --hairline: rgba(255, 255, 255, 0.1);
+  --wash: rgba(255, 255, 255, 0.1);
+  --wash-strong: rgba(255, 255, 255, 0.17);
+  --switch-off: rgba(255, 255, 255, 0.2);
+  --knob: #ffffff;
+  --knob-on: #ffffff;
+  --danger: #ff8a80;
+  --notice: var(--accent-color);
+  --halo: #141418;
+  --card: rgba(255, 255, 255, 0.075);
+  --card-line: rgba(255, 255, 255, 0.11);
+  --card-shadow: none;
+  --border-w: 1px;
+  --pop: rgba(21, 23, 34, 0.96);
+  --pop-line: rgba(255, 255, 255, 0.16);
+  --field: rgba(0, 0, 0, 0.25);
+  --btn-outline: none;
+  --dock: rgba(24, 25, 32, 0.84);
+  --dock-line: rgba(255, 255, 255, 0.16);
+  --r-card: 20px;
+  --r-pop: 12px;
+  --r-control: 10px;
+  --r-knob: 9999px;
+  --r-dock: 20px;
+  --r-dock-item: 14px;
+  --slider-thumb-border: none;
+
   --accent-color: #fdfd83;
   --range-track: rgba(255, 255, 255, 0.18);
   --scroll-thumb: rgba(255, 255, 255, 0.18);
@@ -75,6 +196,24 @@
 
 .theme-light {
   color-scheme: light;
+  --ink: #141418;
+  --on-ink: #ffffff;
+  --line: rgba(0, 0, 0, 0.11);
+  --hairline: rgba(0, 0, 0, 0.09);
+  --wash: rgba(0, 0, 0, 0.07);
+  --wash-strong: rgba(0, 0, 0, 0.12);
+  --switch-off: rgba(0, 0, 0, 0.18);
+  --danger: #b42318;
+  --notice: var(--ink);
+  --halo: rgba(255, 255, 255, 0.8);
+  --card: rgba(255, 255, 255, 0.76);
+  --card-line: rgba(0, 0, 0, 0.09);
+  --card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --pop: rgba(248, 250, 255, 0.96);
+  --pop-line: rgba(0, 0, 0, 0.14);
+  --field: rgba(255, 255, 255, 0.8);
+  --dock: rgba(255, 255, 255, 0.86);
+  --dock-line: rgba(0, 0, 0, 0.12);
   --range-track: rgba(20, 20, 24, 0.16);
   --scroll-thumb: rgba(20, 20, 24, 0.18);
   --scroll-thumb-hover: rgba(20, 20, 24, 0.34);
@@ -191,6 +330,25 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
   animation: tab-enter var(--dur-slow) var(--ease-out) both;
 }
 
+/* A device panel grows out of the tile that was pressed. */
+@keyframes panel-open {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.panel-open {
+  animation: panel-open var(--dur-slow) var(--ease-out) both;
+}
+
 /* Lists that appear as lists (tiles, speakers): short capped stagger via --i. */
 @keyframes rise-in {
   from {
@@ -260,6 +418,7 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-tab-enter,
+  .panel-open,
   .animate-rise,
   .animate-pop {
     animation-name: fade-in;
@@ -279,4 +438,490 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* Device tiles. Glass reads the --tile-on-* values its light computes; the other themes
+   restyle the lit state from --glow (the device's colour) or --loud (that colour, poster strength). */
+.tile {
+  height: var(--tile-height);
+  border-radius: var(--tile-radius);
+  padding-inline: var(--tile-padding-x);
+  gap: var(--tile-gap);
+  background: var(--tile-off-bg);
+  border: var(--border-w) solid var(--tile-off-border);
+  transition:
+    background-color var(--tile-transition-duration) var(--tile-transition-easing),
+    border-color var(--tile-transition-duration) var(--tile-transition-easing),
+    box-shadow var(--tile-transition-duration) var(--tile-transition-easing),
+    transform var(--dur-slow) var(--ease-spring);
+}
+
+.tile[data-on="true"] {
+  background: var(--tile-on-bg, color-mix(in srgb, var(--accent-color) 10%, transparent));
+  border-color: var(--tile-on-border, color-mix(in srgb, var(--accent-color) 40%, transparent));
+  box-shadow: inset 0 1px 0 0 var(--tile-highlight-top);
+}
+
+.tile-icon {
+  width: var(--tile-icon-size);
+  height: var(--tile-icon-size);
+  border-radius: var(--tile-icon-radius, 9999px);
+  background: var(--tile-off-icon-bg);
+  color: var(--tile-off-icon-ink);
+  transition:
+    background-color var(--tile-transition-duration) var(--tile-transition-easing),
+    color var(--tile-transition-duration) var(--tile-transition-easing),
+    box-shadow var(--tile-transition-duration) var(--tile-transition-easing),
+    transform var(--dur-slow) var(--ease-spring);
+}
+
+.tile[data-on="true"] .tile-icon {
+  background: var(--tile-on-icon, var(--accent-color));
+  color: var(--tile-on-icon-ink, var(--on-accent));
+  box-shadow: 0 0 var(--tile-icon-glow-blur)
+    color-mix(in srgb, var(--tile-on-icon, var(--accent-color)) 40%, transparent);
+}
+
+.tile-name,
+.tile-sub {
+  color: var(--tile-text-secondary);
+}
+
+.tile[data-on="true"] .tile-name {
+  color: var(--tile-text-primary);
+}
+
+.dock {
+  background: var(--dock);
+  border-color: var(--dock-line);
+  border-radius: var(--r-dock);
+}
+
+.dock-active {
+  background: var(--accent-color);
+  color: var(--on-accent);
+}
+
+/* What Swiss, Revu and Poster share: an opaque page, ink as the accent, display type. */
+:is([data-theme="swiss"], [data-theme="revu"], [data-theme="poster"]) {
+  color-scheme: light;
+  color: var(--ink);
+  --on-ink: var(--ground);
+  --accent-color: var(--ink);
+  --on-accent: var(--ground);
+  --notice: var(--ink);
+  --halo: var(--ground);
+  --card: var(--panel);
+  --card-line: var(--line);
+  --hairline: var(--line);
+  --pop-line: var(--line);
+  --range-track: var(--wash-strong);
+  --scroll-thumb: color-mix(in srgb, var(--ink) 22%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--ink) 40%, transparent);
+  --slider-fill: var(--ink);
+  --slider-badge-bg: var(--ink);
+  --slider-badge-text: var(--ground);
+  --slider-thumb-shadow: none;
+  --tile-off-bg: var(--panel);
+  --tile-off-border: var(--line);
+  --tile-off-icon-bg: var(--wash);
+  --tile-off-icon-ink: color-mix(in srgb, var(--ink) 62%, transparent);
+  --tile-text-primary: var(--ink);
+  --tile-text-secondary: color-mix(in srgb, var(--ink) 70%, transparent);
+  font-family: var(--font-text);
+
+  h1,
+  h2,
+  .figure {
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-tracking);
+  }
+
+  h1 {
+    font-size: clamp(34px, 4.4vw, 50px);
+    line-height: 1.05;
+  }
+
+  h1 sup {
+    margin-left: 0.25em;
+    font: 500 12px var(--font-text);
+    letter-spacing: 0;
+    opacity: 0.6;
+    vertical-align: super;
+  }
+
+  h2 {
+    font-size: clamp(24px, 3vw, 34px);
+    line-height: 1.1;
+  }
+
+  .figure {
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .room-name {
+    font: 560 13px/1.3 var(--font-text);
+    letter-spacing: 0;
+    opacity: 0.75;
+  }
+
+  .tile-fill {
+    display: none;
+  }
+
+  .tile[data-on="true"] {
+    box-shadow: none;
+  }
+
+  .tile[data-on="true"] .tile-icon {
+    box-shadow: none;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-theme="swiss"] {
+  --ground: #f6f6f3;
+  --ink: #0b0b0f;
+  --panel: rgba(246, 246, 243, 0.78);
+  --line: rgba(11, 11, 15, 0.14);
+  --wash: rgba(11, 11, 15, 0.05);
+  --wash-strong: rgba(11, 11, 15, 0.1);
+  --switch-off: rgba(11, 11, 15, 0.12);
+  --knob: #0b0b0f;
+  --knob-on: #f6f6f3;
+  --danger: #c5260b;
+  --pop: #f6f6f3;
+  --field: rgba(255, 255, 255, 0.6);
+  --btn-outline: inset 0 0 0 1px var(--line);
+  --r-card: 6px;
+  --r-pop: 6px;
+  --r-control: 4px;
+  --r-knob: 4px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --tile-radius: 6px;
+  --tile-icon-radius: 4px;
+  --swatch-radius: 4px;
+  --slider-thumb-border: 2px solid var(--ink);
+  --dock-clearance: 16px;
+  --font-text: "Inter Tight", sans-serif;
+  --font-display: "Inter Tight", sans-serif;
+  --display-weight: 640;
+  --display-tracking: -0.05em;
+
+  .brand,
+  .room-name,
+  h3 {
+    font-size: 11px;
+    font-weight: 560;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .brand-mark {
+    width: 8px;
+    height: 8px;
+    background: var(--ink);
+  }
+
+  .tile[data-on="true"] {
+    background:
+      radial-gradient(
+        circle at 0 0,
+        color-mix(in srgb, var(--glow) 55%, transparent),
+        transparent 72%
+      ),
+      var(--panel);
+    border-color: var(--line);
+  }
+
+  .tile[data-on="true"] .tile-icon {
+    background: var(--glow);
+    color: var(--ink);
+  }
+}
+
+.swiss-grid {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(11, 11, 15, 0.05) 0 1px,
+    transparent 1px 25%
+  );
+}
+
+.swiss-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.swiss-nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex-shrink: 0;
+  border-top: 1px solid var(--line);
+}
+
+.swiss-nav button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: -1px;
+  padding: 9px 0 4px;
+  text-align: left;
+  cursor: pointer;
+  border-top: 2px solid transparent;
+  color: color-mix(in srgb, var(--ink) 58%, transparent);
+  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+
+.swiss-nav button:is(:hover, [aria-current]) {
+  color: var(--ink);
+}
+
+.swiss-nav button[aria-current] {
+  border-color: var(--ink);
+}
+
+[data-theme="revu"] {
+  --ground: #f4f4f5;
+  --ink: #111113;
+  --panel: #ffffff;
+  --line: #e4e4e7;
+  --wash: #f1f1f3;
+  --wash-strong: #e4e4e7;
+  --switch-off: #e4e4e7;
+  --knob: #ffffff;
+  --knob-on: #ffffff;
+  --danger: #c4242a;
+  --on-ink: #ffffff;
+  --on-accent: #ffffff;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --pop: #ffffff;
+  --field: #ffffff;
+  --btn-outline: inset 0 0 0 1px var(--line);
+  --r-card: 16px;
+  --r-pop: 14px;
+  --r-control: 9999px;
+  --radius-xl: 9999px;
+  --tile-radius: 14px;
+  --tile-icon-radius: 10px;
+  --swatch-radius: 10px;
+  --slider-thumb-border: 2px solid var(--ink);
+  --dock: rgba(255, 255, 255, 0.94);
+  --dock-line: #e4e4e7;
+  --r-dock: 9999px;
+  --r-dock-item: 9999px;
+  --font-text: "Geist", sans-serif;
+  --font-mono: "Geist Mono", monospace;
+  --font-display: "Instrument Serif", serif;
+  --display-weight: 400;
+  --display-tracking: -0.01em;
+
+  .brand-mark {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: radial-gradient(circle at 50% 78%, #f4a979 0 6px, transparent 6.5px) #111113;
+    clip-path: inset(0 round 6px);
+  }
+
+  .dock-active {
+    background: var(--wash);
+    color: var(--ink);
+  }
+
+  .tile[data-on="true"] {
+    background: var(--panel);
+    border-color: var(--line);
+  }
+
+  .tile[data-on="true"] .tile-icon {
+    background: color-mix(in srgb, var(--glow) 28%, transparent);
+    color: var(--ink);
+  }
+}
+
+/* Every Poster colour comes from --screen and --ink, so an open device can repaint the window. */
+[data-theme="poster"] {
+  --ground: var(--screen);
+  --panel: color-mix(in srgb, var(--screen) 70%, white);
+  --line: var(--ink);
+  --wash: color-mix(in srgb, var(--screen) 88%, black);
+  --wash-strong: color-mix(in srgb, var(--screen) 78%, black);
+  --switch-off: color-mix(in srgb, var(--screen) 78%, black);
+  --knob: var(--ink);
+  --knob-on: var(--screen);
+  --danger: #b0101e;
+  --border-w: 2px;
+  --pop: var(--panel);
+  --field: var(--panel);
+  --btn-outline: inset 0 0 0 2px var(--ink);
+  --r-card: 18px;
+  --r-pop: 16px;
+  --r-control: 9999px;
+  --radius-xl: 9999px;
+  --radius-2xl: 18px;
+  --tile-radius: 18px;
+  --swatch-radius: 14px;
+  --slider-thumb-bg: var(--panel);
+  --slider-thumb-border: 2px solid var(--ink);
+  --dock-clearance: 8px;
+  --font-text: "Mona Sans", sans-serif;
+  --font-display: "Mona Sans", sans-serif;
+  --display-weight: 850;
+  --display-tracking: -0.04em;
+  transition: background-color 420ms var(--ease-out);
+
+  /* Mona Sans slashes its zeros in tabular figures. */
+  .tabular-nums {
+    font-variant-numeric: normal;
+  }
+
+  .tile[data-on="true"] {
+    background: var(--loud);
+    border-color: var(--ink);
+  }
+
+  .tile[data-on="true"] .tile-icon {
+    background: var(--loud-ink);
+    color: var(--loud);
+  }
+
+  .tile[data-on="true"] :is(.tile-name, .tile-sub) {
+    color: var(--loud-ink);
+  }
+}
+
+.poster-nav {
+  container-type: inline-size;
+  flex-shrink: 0;
+  display: flex;
+  gap: 0.3em;
+  margin-bottom: 10px;
+}
+
+.poster-nav button {
+  font-size: clamp(16px, 7cqi, 42px);
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.62;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.poster-nav button:is(:hover, [aria-current]) {
+  opacity: 1;
+}
+
+.poster-nav sup {
+  margin-left: 0.2em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: super;
+}
+
+:is(.poster-nav, .swiss-nav) button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Theme picker previews keep their own colours whatever theme is on. */
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-swatch {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 84px;
+  padding: 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  color: #0b0b0f;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.theme-card[aria-pressed="true"] .theme-swatch {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+.theme-swatch i {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  height: 14px;
+}
+
+.theme-swatch[data-preview="glass"] {
+  background: linear-gradient(135deg, #31343f, #0c0d12);
+  color: #fff;
+  font-weight: 600;
+}
+
+.theme-swatch[data-preview="glass"] i {
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.theme-swatch[data-preview="swiss"] {
+  background: radial-gradient(circle at 60% 30%, #5b3df5, #c9beff 45%, #f6f6f3 75%);
+  font-family: "Inter Tight", sans-serif;
+  font-weight: 640;
+  letter-spacing: -0.05em;
+}
+
+.theme-swatch[data-preview="swiss"] i {
+  border: 1px solid rgba(11, 11, 15, 0.2);
+  background: rgba(246, 246, 243, 0.8);
+}
+
+.theme-swatch[data-preview="revu"] {
+  background: #fff;
+  font-family: "Instrument Serif", serif;
+}
+
+.theme-swatch[data-preview="revu"] i {
+  right: 45%;
+  border-radius: 99px;
+  background: #111113;
+}
+
+.theme-swatch[data-preview="poster"] {
+  background: #ffd83a;
+  font-family: "Mona Sans", sans-serif;
+  font-weight: 850;
+}
+
+.theme-swatch[data-preview="poster"] i {
+  border-radius: 99px;
+  background: #0b0b0b;
 }

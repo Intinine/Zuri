@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { isLightTheme } from "../lib/color";
 import type { SettingsDto } from "../types";
 import { Icon } from "./Icons";
 
@@ -45,13 +44,9 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
-
-  const isLight = isLightTheme(settings.themeMode);
-  const cardSurface = isLight
-    ? "bg-white/[0.76] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.075] border-white/[0.11]";
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/80" : "text-white/82";
+  const cardSurface = "surface";
+  const primaryText = "text-ink";
+  const mutedText = "text-ink/80";
 
   const roomLabel = room.trim() || "Default";
   const roomOptions = settings.rooms.some((r) => r.toLowerCase() === "default")
@@ -95,11 +90,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
     setRenaming(false);
   };
 
-  const flyoutItemClass = `w-full px-3 py-1.5 rounded-lg text-left text-[12.5px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-    isLight
-      ? "text-[#141418] hover:bg-black/[0.07]"
-      : "text-white hover:bg-white/[0.10]"
-  }`;
+  const flyoutItemClass = `w-full px-3 py-1.5 rounded-lg text-left text-[12.5px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer text-ink hover:bg-wash`;
 
   return (
     <>
@@ -120,11 +111,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
                   if (e.key === "Escape") setRenaming(false);
                 }}
                 aria-label="Rename device"
-                className={`h-[30px] px-2 rounded-lg border text-[15px] font-semibold outline-none ${
-                  isLight
-                    ? "bg-white/90 border-black/25 text-[#141418]"
-                    : "bg-black/40 border-white/25 text-white"
-                }`}
+                className="h-[30px] px-2 rounded-lg border text-[15px] font-semibold outline-none field"
               />
             ) : (
               <h2
@@ -151,11 +138,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
               setMenuOpen((prev) => !prev);
               setMoveMenuOpen(false);
             }}
-            className={`w-[32px] h-[32px] rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-              isLight
-                ? "text-[#141418]/80 hover:bg-black/[0.08]"
-                : "text-white/85 hover:bg-white/[0.10]"
-            }`}
+            className="w-[32px] h-[32px] rounded-lg flex items-center justify-center transition-colors cursor-pointer text-ink/80 hover:bg-wash"
           >
             <Icon name="more" className="w-[18px] h-[18px]" />
           </button>
@@ -164,11 +147,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
             <div
               role="menu"
               aria-label="Device actions menu"
-              className={`absolute right-0 top-[calc(100%+6px)] w-[196px] rounded-xl border p-1.5 backdrop-blur-xl shadow-2xl z-40 flex flex-col gap-0.5 ${
-                isLight
-                  ? "bg-[#f8faff]/[0.96] border-black/[0.14]"
-                  : "bg-[#151722]/[0.96] border-white/[0.16]"
-              }`}
+              className="absolute right-0 top-[calc(100%+6px)] w-[196px] rounded-pop border p-1.5 backdrop-blur-xl shadow-2xl z-40 flex flex-col gap-0.5 popover"
             >
               <button
                 type="button"
@@ -196,11 +175,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
 
               {moveMenuOpen && (
                 <div
-                  className={`mx-1 my-0.5 p-1 rounded-lg border flex flex-col gap-0.5 ${
-                    isLight
-                      ? "bg-black/[0.04] border-black/[0.08]"
-                      : "bg-white/[0.05] border-white/[0.09]"
-                  }`}
+                  className="mx-1 my-0.5 p-1 rounded-lg border flex flex-col gap-0.5 bg-ink/5 border-hairline"
                 >
                   {roomOptions.map((r) => {
                     const isCurrent = r.toLowerCase() === roomLabel.toLowerCase();
@@ -213,11 +188,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
                           setMenuOpen(false);
                           setMoveMenuOpen(false);
                         }}
-                        className={`w-full px-2 py-1 rounded-md text-left text-[11.5px] font-medium flex items-center justify-between cursor-pointer ${
-                          isLight
-                            ? "text-[#141418] hover:bg-black/[0.08]"
-                            : "text-white hover:bg-white/[0.10]"
-                        }`}
+                        className="w-full px-2 py-1 rounded-md text-left text-[11.5px] font-medium flex items-center justify-between cursor-pointer text-ink hover:bg-wash"
                       >
                         <span>{r}</span>
                         {isCurrent && <Icon name="check" className="w-3.5 h-3.5" />}
@@ -268,9 +239,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
               {onRemove && (
                 <>
                   <div
-                    className={`my-0.5 h-[1px] ${
-                      isLight ? "bg-black/[0.09]" : "bg-white/[0.10]"
-                    }`}
+                    className="my-0.5 h-[1px] bg-hairline"
                   />
 
                   <button
@@ -280,11 +249,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
                       setMenuOpen(false);
                       onRemove();
                     }}
-                    className={`w-full px-3 py-1.5 rounded-lg text-left text-[12.5px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                      isLight
-                        ? "text-red-700 hover:bg-red-500/10"
-                        : "text-red-300 hover:bg-red-500/15"
-                    }`}
+                    className="w-full px-3 py-1.5 rounded-lg text-left text-[12.5px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer text-danger hover:bg-danger/10"
                   >
                     <span>Remove</span>
                   </button>
@@ -297,7 +262,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
 
       {infoOpen && (
         <div
-          className={`rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 flex flex-col gap-1.5 ${cardSurface}`}
+          className={`rounded-card border px-[var(--space-card-x)] py-4 shrink-0 flex flex-col gap-1.5 ${cardSurface}`}
         >
           <div className="flex items-center justify-between">
             <span className={`text-[12.5px] font-semibold ${primaryText}`}>Device Info</span>

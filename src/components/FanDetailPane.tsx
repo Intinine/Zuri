@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import type { FanCommand, FanDto, FanLightMode, SettingsDto } from "../types";
 import { DeviceDetailHeader } from "./DeviceDetailHeader";
 import { Icon } from "./Icons";
@@ -37,11 +36,10 @@ export const FanDetailPane: React.FC<FanDetailPaneProps> = ({
   onUpdateMeta,
   onOpenSettings,
 }) => {
-  const isLight = isLightTheme(settings.themeMode);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [fan.id]);
 
-  const mutedText = isLight ? "text-[#141418]/72" : "text-white/72";
+  const mutedText = "text-ink/72";
   const on = !!fan.state?.power;
 
   const send = (command: FanCommand) => {
@@ -73,17 +71,13 @@ export const FanDetailPane: React.FC<FanDetailPaneProps> = ({
             onClick={() => send({ kind: "power", value: !on })}
             style={{
               boxShadow: on
-                ? `0 0 0 5px ${rgbToCss(settings.accentColor, isLight ? 0.28 : 0.22)}`
+                ? `0 0 0 5px color-mix(in srgb, var(--accent-color) 25%, transparent)`
                 : "none",
             }}
-            className={`relative w-[44px] h-[44px] shrink-0 rounded-full border flex items-center justify-center transition-[transform,background-color,border-color,box-shadow,color] duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] motion-reduce:transform-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+            className={`relative w-[44px] h-[44px] shrink-0 rounded-knob border flex items-center justify-center transition-[transform,background-color,border-color,box-shadow,color] duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] motion-reduce:transform-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
               on
-                ? isLight
-                  ? "bg-[#141418] text-white border-black/20"
-                  : "bg-white/[0.95] text-[#111115] border-white/30"
-                : isLight
-                  ? "bg-black/[0.08] text-[#141418] border-black/15"
-                  : "bg-white/[0.14] text-white border-white/25"
+                ? "bg-ink text-on-ink border-ink/20"
+                : "bg-wash text-ink border-ink/15"
             }`}
           >
             <Icon name="power" className="w-[20px] h-[20px]" />
@@ -94,12 +88,12 @@ export const FanDetailPane: React.FC<FanDetailPaneProps> = ({
         onOpenSettings={onOpenSettings}
       />
 
-      <FanCard fan={fan} settings={settings} isLight={isLight} onCommand={send} />
+      <FanCard fan={fan} onCommand={send} />
 
       <p
         role="status"
         aria-live="polite"
-        style={error ? { color: isLight ? "#b42318" : "#ff8a80" } : undefined}
+        style={error ? { color: "var(--danger)" } : undefined}
         className="text-[12.5px] font-medium mt-3 px-1 min-h-[18px]"
       >
         {error ?? ""}
@@ -115,14 +109,12 @@ export const FanDetailPane: React.FC<FanDetailPaneProps> = ({
 
 interface FanCardProps {
   fan: FanDto;
-  settings: SettingsDto;
-  isLight: boolean;
   onCommand: (command: FanCommand) => void;
 }
 
-const FanCard: React.FC<FanCardProps> = ({ fan, settings, isLight, onCommand }) => {
-  const accentCss = rgbToCss(settings.accentColor, 1);
-  const accentInk = contrastInk(settings.accentColor);
+const FanCard: React.FC<FanCardProps> = ({ fan, onCommand }) => {
+  const accentCss = "var(--accent-color)";
+  const accentInk = "var(--on-accent)";
   const state = fan.state;
   const on = !!state?.power;
   const disabled = !fan.online;
@@ -133,29 +125,25 @@ const FanCard: React.FC<FanCardProps> = ({ fan, settings, isLight, onCommand }) 
     if (state) setBrightness(Math.max(10, state.brightness));
   }, [state?.brightness]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/72" : "text-white/72";
-  const cardSurface = isLight
-    ? "bg-white/[0.72] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.07] border-white/[0.10]";
-  const divider = isLight ? "border-black/[0.08]" : "border-white/[0.09]";
-  const chipIdle = isLight
-    ? "bg-black/[0.06] hover:bg-black/[0.11] text-[#141418]/85"
-    : "bg-white/[0.08] hover:bg-white/[0.15] text-white/85";
+  const primaryText = "text-ink";
+  const mutedText = "text-ink/72";
+  const cardSurface = "surface";
+  const divider = "border-hairline";
+  const chipIdle = "btn-quiet";
 
   const activeTimer = TIMERS.find((t) => t.hours === (state?.timerHours ?? 0))?.value ?? 0;
 
   const status = fanStatus(fan);
 
   const chip = (active: boolean) =>
-    `press h-[30px] px-3 rounded-[10px] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-[background-color,color] duration-[var(--dur-base)] ${
+    `press h-[30px] px-3 rounded-control text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-[background-color,color] duration-[var(--dur-base)] ${
       active ? "" : chipIdle
     }`;
   const activeStyle = (active: boolean) =>
     active ? { backgroundColor: accentCss, color: accentInk } : undefined;
 
   return (
-    <div className={`animate-rise rounded-[20px] border ${cardSurface}`}>
+    <div className={`animate-rise rounded-card border ${cardSurface}`}>
       <div className="flex items-center gap-3.5 px-[var(--space-card-x)] py-3.5">
         <span
           style={
@@ -163,12 +151,12 @@ const FanCard: React.FC<FanCardProps> = ({ fan, settings, isLight, onCommand }) 
               ? {
                   backgroundColor: accentCss,
                   color: accentInk,
-                  boxShadow: `0 4px 14px ${rgbToCss(settings.accentColor, 0.35)}`,
+                  boxShadow: `0 4px 14px color-mix(in srgb, var(--accent-color) 35%, transparent)`,
                 }
               : undefined
           }
           className={`w-[40px] h-[40px] rounded-full flex items-center justify-center shrink-0 transition-[background-color,box-shadow] duration-[var(--dur-base)] ${
-            on ? "" : isLight ? "bg-black/[0.07] text-[#141418]/70" : "bg-white/[0.10] text-white/75"
+            on ? "" : "bg-wash text-ink/70"
           }`}
         >
           <span
@@ -191,7 +179,6 @@ const FanCard: React.FC<FanCardProps> = ({ fan, settings, isLight, onCommand }) 
           checked={on}
           label={`${fan.displayName} power`}
           accentCss={accentCss}
-          isLight={isLight}
           disabled={disabled}
           onChange={(next) => onCommand({ kind: "power", value: next })}
         />

@@ -8,7 +8,7 @@
 
 | Component | Purpose |
 |---|---|
-| [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend preserving the translucent Acrylic UI: room-grouped device tiles with short-click toggle & long-press inspect, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
+| [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend showing one panel at a time (the device list, an opened device, Automations or Settings) in four themes: Glass (translucent Acrylic), Swiss, Revu and Poster. Room-grouped device tiles whose icon toggles and whose body opens the device, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
 | [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray (closing frees the webview, so ZURI idles at a few tens of MB), start at sign-in, the automation scheduler, the refresh loop (paused while in the tray), and live Acrylic backdrop updates. |
 | [`crates/zuri-core`](crates/zuri-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
 | [`crates/zuri-platform`](crates/zuri-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |

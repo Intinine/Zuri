@@ -2,7 +2,6 @@ import React from "react";
 import { isMac } from "../lib/platform";
 
 interface TitleBarProps {
-  isLight: boolean;
   maximized: boolean;
   onMinimize: () => void;
   onToggleMaximize: () => void;
@@ -10,15 +9,12 @@ interface TitleBarProps {
 }
 
 export const TitleBar: React.FC<TitleBarProps> = ({
-  isLight,
   maximized,
   onMinimize,
   onToggleMaximize,
   onClose,
 }) => {
-  const ctrlBase = isLight
-    ? "text-[#141418]/75 hover:bg-black/[0.08] hover:text-[#141418]"
-    : "text-white/80 hover:bg-white/[0.11] hover:text-white";
+  const ctrlBase = "text-ink/75 hover:bg-wash hover:text-ink";
 
   if (isMac) {
     // macOS draws its own traffic lights over this header (titleBarStyle
@@ -75,9 +71,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         aria-label="Close"
         title="Close"
         onClick={onClose}
-        className={`w-[42px] h-full flex items-center justify-center transition-colors cursor-pointer hover:bg-[#c42b1c] hover:text-white ${
-          isLight ? "text-[#141418]/75" : "text-white/80"
-        }`}
+        className="w-[42px] h-full flex items-center justify-center transition-colors cursor-pointer hover:bg-[#c42b1c] hover:text-white text-ink/75"
       >
         <svg width="10" height="10" viewBox="0 0 10 10" className="block">
           <line x1="1.2" y1="1.2" x2="8.8" y2="8.8" stroke="currentColor" strokeWidth="1.1" />

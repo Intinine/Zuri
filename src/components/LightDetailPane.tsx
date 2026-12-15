@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   getLightCapabilities,
-  isLightTheme,
   rgbEqual,
   rgbToCss,
   rgbToHex,
@@ -13,7 +12,7 @@ import { Icon } from "./Icons";
 import { Slider } from "./Slider";
 
 interface LightDetailPaneProps {
-  light: LightDto | null;
+  light: LightDto;
   settings: SettingsDto;
   onTogglePower: (ip: string, isOn: boolean) => void;
   onBrightnessChange: (ip: string, brightness: number) => void;
@@ -61,34 +60,19 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressTriggeredRef = useRef(false);
 
-  const isLight = isLightTheme(settings.themeMode);
-
-  const cardSurface = isLight
-    ? "bg-white/[0.76] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.075] border-white/[0.11]";
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/80" : "text-white/82";
+  const cardSurface = "surface";
+  const primaryText = "text-ink";
+  const mutedText = "text-ink/80";
 
   useEffect(() => {
     setTempActivating(false);
-  }, [light?.ipAddress]);
+  }, [light.ipAddress]);
 
   useEffect(() => {
-    if (light?.currentMode !== "Color") {
+    if (light.currentMode !== "Color") {
       setTempActivating(false);
     }
-  }, [light?.currentMode]);
-
-  if (!light) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center text-center px-6">
-        <p className={`text-[17px] font-semibold ${primaryText}`}>No light selected</p>
-        <p className={`text-[12.5px] mt-1.5 ${mutedText}`}>
-          Click a light tile to select it, or tap its icon to toggle power.
-        </p>
-      </div>
-    );
-  }
+  }, [light.currentMode]);
 
   const roomLabel = light.room.trim() || "Default";
   const { supportsWhite, supportsColor } = getLightCapabilities(light);
@@ -128,7 +112,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
               ? "Custom Color"
               : `Custom ${light.colorTemperature}K`;
 
-  const ringOffsetClass = isLight ? "ring-offset-white/80" : "ring-offset-[#141418]";
+  const ringOffsetClass = "ring-offset-halo";
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -160,17 +144,13 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
             onClick={() => onTogglePower(light.ipAddress, !light.isOn)}
             style={{
               boxShadow: light.isOn
-                ? `0 0 0 5px ${rgbToCss(light.activeColor, isLight ? 0.28 : 0.22)}`
+                ? `0 0 0 5px ${rgbToCss(light.activeColor, 0.25)}`
                 : "none",
             }}
-            className={`relative w-[44px] h-[44px] shrink-0 rounded-full border flex items-center justify-center transition-[transform,background-color,border-color,box-shadow,color] duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] motion-reduce:transform-none cursor-pointer ${
+            className={`relative w-[44px] h-[44px] shrink-0 rounded-knob border flex items-center justify-center transition-[transform,background-color,border-color,box-shadow,color] duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] motion-reduce:transform-none cursor-pointer ${
               light.isOn
-                ? isLight
-                  ? "bg-[#141418] text-white border-black/20"
-                  : "bg-white/[0.95] text-[#111115] border-white/30"
-                : isLight
-                  ? "bg-black/[0.08] text-[#141418] border-black/15"
-                  : "bg-white/[0.14] text-white border-white/25"
+                ? "bg-ink text-on-ink border-ink/20"
+                : "bg-wash text-ink border-ink/15"
             }`}
           >
             <Icon name="power" className="w-[20px] h-[20px]" />
@@ -188,13 +168,11 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
       />
 
       {/* Brightness Card */}
-      <div className={`rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 ${cardSurface}`}>
+      <div className={`rounded-card border px-[var(--space-card-x)] py-4 shrink-0 ${cardSurface}`}>
         <div className="flex items-center justify-between mb-1.5">
           <span className={`text-[14px] font-semibold ${primaryText}`}>Brightness</span>
           <span
-            className={`text-[11.5px] font-semibold tabular-nums px-2 py-0.5 rounded-md ${
-              isLight ? "bg-black/[0.07] text-[#141418]" : "bg-white/[0.11] text-white/90"
-            }`}
+            className="text-[11.5px] font-semibold tabular-nums px-2 py-0.5 rounded-md bg-wash text-ink"
           >
             {light.brightness}%
           </span>
@@ -215,7 +193,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
 
       {/* Temperature Card (hidden for color-only lights) */}
       {supportsWhite && (
-        <div className={`rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 ${cardSurface}`}>
+        <div className={`rounded-card border px-[var(--space-card-x)] py-4 shrink-0 ${cardSurface}`}>
           <div className="flex items-center justify-between mb-1.5 gap-2">
             <span className={`text-[14px] font-semibold ${primaryText}`}>Temperature</span>
             <span
@@ -226,9 +204,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
               className={`text-[11.5px] font-semibold tabular-nums px-2 py-0.5 rounded-md motion-reduce:transition-none ${
                 tempInactive
                   ? `${mutedText} opacity-75`
-                  : isLight
-                    ? "bg-black/[0.07] text-[#141418]"
-                    : "bg-white/[0.11] text-white/90"
+                  : "bg-wash text-ink"
               }`}
             >
               {tempInactive ? "Not in use" : `${light.colorTemperature}K`}
@@ -262,7 +238,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
 
       {/* Presets Card + Color Wheel Picker */}
       <div
-        className={`relative rounded-[20px] border px-[var(--space-card-x)] py-4 shrink-0 flex flex-col gap-3 ${cardSurface}`}
+        className={`relative rounded-card border px-[var(--space-card-x)] py-4 shrink-0 flex flex-col gap-3 ${cardSurface}`}
       >
         <div className="flex items-center justify-between gap-2 shrink-0">
           <span className={`text-[14px] font-semibold ${primaryText}`}>Presets</span>
@@ -297,9 +273,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                       className={`relative shrink-0 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] active:duration-[var(--dur-fast)] motion-reduce:transform-none cursor-pointer shadow-xs ${
                         isActive
                           ? `ring-2 ring-[var(--accent-color)] ring-offset-2 ${ringOffsetClass}`
-                          : isLight
-                            ? "border border-black/15"
-                            : "border border-white/15"
+                          : "border border-ink/15"
                       }`}
                     />
                     <span className={`text-[10.5px] font-medium tabular-nums ${mutedText}`}>
@@ -341,9 +315,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                       className={`relative shrink-0 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] active:duration-[var(--dur-fast)] motion-reduce:transform-none cursor-pointer shadow-xs ${
                         isActive
                           ? `ring-2 ring-[var(--accent-color)] ring-offset-2 ${ringOffsetClass}`
-                          : isLight
-                            ? "border border-black/15"
-                            : "border border-white/15"
+                          : "border border-ink/15"
                       }`}
                     />
                   );
@@ -400,9 +372,7 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
                       className={`relative shrink-0 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-spring)] hover:scale-[1.08] active:scale-[0.9] active:duration-[var(--dur-fast)] motion-reduce:transform-none cursor-pointer shadow-xs ${
                         isActive
                           ? `ring-2 ring-[var(--accent-color)] ring-offset-2 ${ringOffsetClass}`
-                          : isLight
-                            ? "border border-black/15"
-                            : "border border-white/15"
+                          : "border border-ink/15"
                       }`}
                     />
                   );
@@ -441,8 +411,6 @@ export const LightDetailPane: React.FC<LightDetailPaneProps> = ({
           <div className="absolute left-0 right-0 bottom-0 z-30">
             <ColorPopover
               color={light.activeColor}
-              accentColor={settings.accentColor}
-              isLight={isLight}
               mode="wheel"
               confirmLabel="Save"
               onChange={(rgb) => onRgbChange(light.ipAddress, rgb)}

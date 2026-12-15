@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { contrastInk, isLightTheme, rgbEqual, rgbToCss, rgbToHex } from "../lib/color";
+import { rgbEqual, rgbToCss, rgbToHex } from "../lib/color";
 import type { Rgb, SettingsDto, SettingsPatch, ThemeMode } from "../types";
+import { THEMES } from "../lib/theme";
 import { ColorPopover } from "./ColorPopover";
+import { PageHeader } from "./PageHeader";
 import { Slider } from "./Slider";
 import { Switch } from "./Switch";
 
@@ -14,7 +16,7 @@ interface SettingsPaneProps {
   onRemoveRoom: (name: string) => void;
 }
 
-const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
+const MODE_OPTIONS: { mode: ThemeMode; label: string }[] = [
   { mode: "Dark", label: "Dark" },
   { mode: "Light", label: "Light" },
   { mode: "System", label: "System" },
@@ -41,13 +43,9 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
   const [pendingDeleteRoom, setPendingDeleteRoom] = useState<string | null>(null);
   const [undoRoom, setUndoRoom] = useState<string | null>(null);
   const undoTimerRef = useRef<number | null>(null);
-
-  const isLight = isLightTheme(settings.themeMode);
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/80" : "text-white/82";
-  const cardSurface = isLight
-    ? "bg-white/[0.76] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.075] border-white/[0.11]";
+  const primaryText = "text-ink";
+  const mutedText = "text-ink/80";
+  const cardSurface = "surface";
 
   useEffect(() => {
     return () => {
@@ -76,8 +74,8 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
   };
 
   const accentHex = rgbToHex(settings.accentColor);
-  const accentCss = rgbToCss(settings.accentColor, 1);
-  const accentInk = contrastInk(settings.accentColor);
+  const accentCss = "var(--accent-color)";
+  const accentInk = "var(--on-accent)";
   const opacityPct = Math.round(settings.windowOpacity * 100);
   const isCustomAccent = !ACCENT_PALETTE.some((s) => rgbEqual(s.rgb, settings.accentColor));
 
@@ -91,197 +89,194 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
 
   return (
     <div className="relative h-full flex flex-col p-1">
-      <h2
-        className={`text-[clamp(18px,2vw,24px)] font-semibold leading-tight mb-4 ${primaryText}`}
-      >
-        Settings
-      </h2>
+      <PageHeader theme={settings.theme} title="Settings" />
 
-      <div className="flex-1 min-h-0 overflow-y-auto zuri-scroll pr-1.5 flex flex-col gap-[var(--space-stack)] pb-2">
+      <div className="flex-1 min-h-0 overflow-y-auto zuri-scroll pr-1.5 flex flex-col gap-[var(--space-stack)] pb-[var(--dock-clearance)]">
         {/* Appearance Card */}
-        <div className={`animate-rise relative rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-4 ${cardSurface}`}>
+        <div className={`animate-rise relative rounded-card border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-4 ${cardSurface}`}>
           <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Appearance</h3>
 
-          {/* Light & Dark Mode */}
-          <div className="flex items-center justify-between gap-3">
-            <span className={`text-[13px] font-medium ${primaryText}`}>Mode</span>
-            <div
-              className={`p-0.5 rounded-xl border flex items-center gap-0.5 ${
-                isLight
-                  ? "bg-black/[0.06] border-black/[0.09]"
-                  : "bg-white/[0.06] border-white/[0.10]"
-              }`}
-            >
-              {THEME_OPTIONS.map((opt) => {
-                const active = settings.themeMode === opt.mode;
-                return (
+          <div role="group" aria-label="Theme" className="grid grid-cols-4 gap-2.5">
+            {THEMES.map(({ id }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={settings.theme === id}
+                onClick={() => onUpdateSettings({ theme: id })}
+                className="theme-card press"
+              >
+                <span aria-hidden="true" className="theme-swatch" data-preview={id.toLowerCase()}>
+                  <span>Aa</span>
+                  <i />
+                </span>
+                <span className="text-[12px] font-semibold text-ink">{id}</span>
+              </button>
+            ))}
+          </div>
+          <p className={`text-[11.5px] -mt-1.5 ${mutedText}`}>
+            {THEMES.find((t) => t.id === settings.theme)?.blurb}
+          </p>
+
+          {settings.theme === "Glass" && (
+            <>
+              {/* Light & Dark Mode */}
+              <div className="flex items-center justify-between gap-3">
+                <span className={`text-[13px] font-medium ${primaryText}`}>Mode</span>
+                <div
+                  className="p-0.5 rounded-xl border flex items-center gap-0.5 bg-ink/6 border-hairline"
+                >
+                  {MODE_OPTIONS.map((opt) => {
+                    const active = settings.themeMode === opt.mode;
+                    return (
+                      <button
+                        key={opt.mode}
+                        type="button"
+                        onClick={() => onUpdateSettings({ themeMode: opt.mode })}
+                        style={
+                          active
+                            ? { backgroundColor: accentCss, color: accentInk }
+                            : undefined
+                        }
+                        className={`press h-[28px] px-3.5 rounded-control text-[12px] font-semibold cursor-pointer ${
+                          active
+                            ? "shadow-xs"
+                            : "text-ink/80 hover:text-ink"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Transparency Toggle */}
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className={`text-[13px] font-medium ${primaryText}`}>Transparency</div>
+                  <div className={`text-[11px] ${mutedText}`}>
+                    Enable blurred Acrylic glass backdrop
+                  </div>
+                </div>
+                <Switch
+                  checked={settings.transparencyEnabled}
+                  label="Transparency"
+                  accentCss={accentCss}
+                  onChange={(next) => onUpdateSettings({ transparencyEnabled: next })}
+                />
+              </div>
+
+              {/* Opacity Slider (Slidebar-style) */}
+              <div
+                className={`flex flex-col gap-1.5 transition-opacity ${
+                  settings.transparencyEnabled ? "" : "opacity-45 pointer-events-none"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className={`text-[13px] font-medium ${primaryText}`}>Opacity</span>
+                  <span
+                    className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-wash border-hairline text-ink"
+                  >
+                    {opacityPct}%
+                  </span>
+                </div>
+                <Slider
+                  label="Window Opacity"
+                  value={opacityPct}
+                  min={0}
+                  max={90}
+                  step={1}
+                  variant="fill"
+                  fillColor={accentCss}
+                  disabled={!settings.transparencyEnabled}
+                  formatValue={(v) => `${v}%`}
+                  onChange={(pct) => onUpdateSettings({ windowOpacity: pct / 100 })}
+                />
+              </div>
+
+              {/* Accent Color Selector */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className={`text-[13px] font-medium ${primaryText}`}>Accent Color</span>
+                  <span
+                    className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-wash border-hairline text-ink"
+                  >
+                    {accentHex}
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-2 items-center">
+                  {ACCENT_PALETTE.map((swatch) => {
+                    const active = rgbEqual(settings.accentColor, swatch.rgb);
+                    return (
+                      <button
+                        key={swatch.name}
+                        type="button"
+                        title={swatch.name}
+                        aria-label={swatch.name}
+                        onClick={() => onUpdateSettings({ accentColor: swatch.rgb })}
+                        style={{ backgroundColor: rgbToCss(swatch.rgb, 1) }}
+                        className={`w-full aspect-square max-w-[30px] rounded-control transition-transform hover:-translate-y-0.5 hover:scale-105 cursor-pointer border ${
+                          active
+                            ? "ring-2 ring-ink ring-offset-2 ring-offset-halo border-ink/20"
+                            : "border-ink/15"
+                        }`}
+                      />
+                    );
+                  })}
+
                   <button
-                    key={opt.mode}
                     type="button"
-                    onClick={() => onUpdateSettings({ themeMode: opt.mode })}
-                    style={
-                      active
-                        ? { backgroundColor: accentCss, color: accentInk }
-                        : undefined
-                    }
-                    className={`press h-[28px] px-3.5 rounded-[10px] text-[12px] font-semibold cursor-pointer ${
-                      active
-                        ? "shadow-xs"
-                        : isLight
-                          ? "text-[#141418]/80 hover:text-[#141418]"
-                          : "text-white/82 hover:text-white"
+                    title="Custom accent color"
+                    aria-label="Custom accent color"
+                    onClick={() => setAccentPickerOpen((prev) => !prev)}
+                    style={{
+                      background:
+                        "conic-gradient(from 0deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30)",
+                    }}
+                    className={`w-full aspect-square max-w-[30px] rounded-control border border-white/40 flex items-center justify-center transition-transform hover:-translate-y-0.5 hover:scale-105 cursor-pointer ${
+                      isCustomAccent || accentPickerOpen
+                        ? "ring-2 ring-ink ring-offset-2 ring-offset-halo"
+                        : ""
                     }`}
                   >
-                    {opt.label}
+                    <span className="w-2.5 h-2.5 rounded-full bg-black/35 border-2 border-white pointer-events-none" />
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Transparency Toggle */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className={`text-[13px] font-medium ${primaryText}`}>Transparency</div>
-              <div className={`text-[11px] ${mutedText}`}>
-                Enable blurred Acrylic glass backdrop
+                </div>
               </div>
-            </div>
-            <Switch
-              checked={settings.transparencyEnabled}
-              label="Transparency"
-              accentCss={accentCss}
-              isLight={isLight}
-              onChange={(next) => onUpdateSettings({ transparencyEnabled: next })}
-            />
-          </div>
 
-          {/* Opacity Slider (Slidebar-style) */}
-          <div
-            className={`flex flex-col gap-1.5 transition-opacity ${
-              settings.transparencyEnabled ? "" : "opacity-45 pointer-events-none"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className={`text-[13px] font-medium ${primaryText}`}>Opacity</span>
-              <span
-                className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                  isLight
-                    ? "bg-black/[0.06] border-black/10 text-[#141418]"
-                    : "bg-white/[0.08] border-white/15 text-white"
-                }`}
-              >
-                {opacityPct}%
-              </span>
-            </div>
-            <Slider
-              label="Window Opacity"
-              value={opacityPct}
-              min={0}
-              max={90}
-              step={1}
-              variant="fill"
-              fillColor={accentCss}
-              disabled={!settings.transparencyEnabled}
-              formatValue={(v) => `${v}%`}
-              onChange={(pct) => onUpdateSettings({ windowOpacity: pct / 100 })}
-            />
-          </div>
+              {accentPickerOpen && (
+                <ColorPopover
+                  color={settings.accentColor}
+                  onChange={(rgb) => onUpdateSettings({ accentColor: rgb })}
+                  onClose={() => setAccentPickerOpen(false)}
+                />
+              )}
 
-          {/* Accent Color Selector */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className={`text-[13px] font-medium ${primaryText}`}>Accent Color</span>
-              <span
-                className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                  isLight
-                    ? "bg-black/[0.06] border-black/10 text-[#141418]"
-                    : "bg-white/[0.08] border-white/15 text-white"
-                }`}
-              >
-                {accentHex}
-              </span>
-            </div>
-            <div className="grid grid-cols-7 gap-2 items-center">
-              {ACCENT_PALETTE.map((swatch) => {
-                const active = rgbEqual(settings.accentColor, swatch.rgb);
-                return (
-                  <button
-                    key={swatch.name}
-                    type="button"
-                    title={swatch.name}
-                    aria-label={swatch.name}
-                    onClick={() => onUpdateSettings({ accentColor: swatch.rgb })}
-                    style={{ backgroundColor: rgbToCss(swatch.rgb, 1) }}
-                    className={`w-full aspect-square max-w-[30px] rounded-[10px] transition-transform hover:-translate-y-0.5 hover:scale-105 cursor-pointer border ${
-                      active
-                        ? isLight
-                          ? "ring-2 ring-[#141418] ring-offset-2 ring-offset-white/80 border-black/20"
-                          : "ring-2 ring-white ring-offset-2 ring-offset-[#141418] border-white/30"
-                        : isLight
-                          ? "border-black/15"
-                          : "border-white/20"
-                    }`}
-                  />
-                );
-              })}
-
-              <button
-                type="button"
-                title="Custom accent color"
-                aria-label="Custom accent color"
-                onClick={() => setAccentPickerOpen((prev) => !prev)}
-                style={{
-                  background:
-                    "conic-gradient(from 0deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30)",
-                }}
-                className={`w-full aspect-square max-w-[30px] rounded-[10px] border border-white/40 flex items-center justify-center transition-transform hover:-translate-y-0.5 hover:scale-105 cursor-pointer ${
-                  isCustomAccent || accentPickerOpen
-                    ? isLight
-                      ? "ring-2 ring-[#141418] ring-offset-2 ring-offset-white/80"
-                      : "ring-2 ring-white ring-offset-2 ring-offset-[#141418]"
-                    : ""
-                }`}
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-black/35 border-2 border-white pointer-events-none" />
-              </button>
-            </div>
-          </div>
-
-          {accentPickerOpen && (
-            <ColorPopover
-              color={settings.accentColor}
-              accentColor={settings.accentColor}
-              isLight={isLight}
-              onChange={(rgb) => onUpdateSettings({ accentColor: rgb })}
-              onClose={() => setAccentPickerOpen(false)}
-            />
+              {/* Tint Window with Accent */}
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className={`text-[13px] font-medium ${primaryText}`}>
+                    Tint Window with Accent
+                  </div>
+                  <div className={`text-[11px] ${mutedText}`}>
+                    Theme window glass surface with the selected accent color
+                  </div>
+                </div>
+                <Switch
+                  checked={settings.accentTintEnabled}
+                  label="Tint Window with Accent"
+                  accentCss={accentCss}
+                  onChange={(next) => onUpdateSettings({ accentTintEnabled: next })}
+                />
+              </div>
+            </>
           )}
-
-          {/* Tint Window with Accent */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className={`text-[13px] font-medium ${primaryText}`}>
-                Tint Window with Accent
-              </div>
-              <div className={`text-[11px] ${mutedText}`}>
-                Theme window glass surface with the selected accent color
-              </div>
-            </div>
-            <Switch
-              checked={settings.accentTintEnabled}
-              label="Tint Window with Accent"
-              accentCss={accentCss}
-              isLight={isLight}
-              onChange={(next) => onUpdateSettings({ accentTintEnabled: next })}
-            />
-          </div>
         </div>
 
         {/* Rooms Management Card */}
         <div
           style={{ "--i": 1 } as React.CSSProperties}
-          className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-3.5 ${cardSurface}`}
+          className={`animate-rise rounded-card border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-3.5 ${cardSurface}`}
         >
           <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Rooms</h3>
 
@@ -291,11 +286,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
               value={roomInput}
               onChange={(e) => setRoomInput(e.target.value)}
               placeholder="New room name (e.g. Studio)"
-              className={`flex-1 h-[30px] px-2.5 rounded-xl border text-[12.5px] outline-none transition-colors ${
-                isLight
-                  ? "bg-white/80 border-black/15 text-[#141418] placeholder:text-black/40 focus:border-black/40"
-                  : "bg-black/25 border-white/15 text-white placeholder:text-white/40 focus:border-white/40"
-              }`}
+              className="flex-1 h-[30px] px-2.5 rounded-xl border text-[12.5px] outline-none transition-colors field"
             />
             <button
               type="submit"
@@ -310,11 +301,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
             {settings.rooms.map((room) => (
               <div
                 key={room}
-                className={`h-[28px] pl-2.5 pr-1.5 rounded-lg border inline-flex items-center gap-1.5 text-[12px] font-medium ${
-                  isLight
-                    ? "bg-black/[0.06] border-black/[0.10] text-[#141418]"
-                    : "bg-white/[0.08] border-white/[0.12] text-white"
-                }`}
+                className="h-[28px] pl-2.5 pr-1.5 rounded-lg border inline-flex items-center gap-1.5 text-[12px] font-medium bg-ink/7 border-hairline text-ink"
               >
                 <span className="leading-none">{room}</span>
                 {settings.rooms.length > 1 && (
@@ -323,11 +310,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                     aria-label={`Remove ${room}`}
                     title={`Remove ${room}`}
                     onClick={() => setPendingDeleteRoom(room)}
-                    className={`w-4 h-4 rounded flex items-center justify-center transition-colors cursor-pointer ${
-                      isLight
-                        ? "hover:bg-black/[0.12] text-[#141418]/75"
-                        : "hover:bg-white/[0.18] text-white/80"
-                    }`}
+                    className="w-4 h-4 rounded flex items-center justify-center transition-colors cursor-pointer hover:bg-wash-strong text-ink/75"
                   >
                     <svg width="9" height="9" viewBox="0 0 10 10" className="block">
                       <line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -343,11 +326,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
             <div
               role="alertdialog"
               aria-label={`Confirm deleting ${pendingDeleteRoom}`}
-              className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-[12px] ${
-                isLight
-                  ? "bg-black/[0.05] border-black/[0.12] text-[#141418]"
-                  : "bg-white/[0.06] border-white/[0.14] text-white"
-              }`}
+              className="rounded-pop border px-3 py-2 flex items-center justify-between gap-2 text-[12px] bg-ink/5 border-line text-ink"
             >
               <span className="min-w-0 truncate">
                 Delete <strong>{pendingDeleteRoom}</strong>?
@@ -356,11 +335,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                 <button
                   type="button"
                   onClick={() => setPendingDeleteRoom(null)}
-                  className={`h-[26px] px-2.5 rounded-lg text-[11.5px] font-semibold cursor-pointer ${
-                    isLight
-                      ? "bg-black/[0.08] hover:bg-black/[0.14] text-[#141418]"
-                      : "bg-white/[0.12] hover:bg-white/[0.20] text-white"
-                  }`}
+                  className="h-[26px] px-2.5 rounded-lg text-[11.5px] font-semibold cursor-pointer btn-quiet"
                 >
                   Cancel
                 </button>
@@ -379,7 +354,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
         {/* Background Card */}
         <div
           style={{ "--i": 2 } as React.CSSProperties}
-          className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-4 ${cardSurface}`}
+          className={`animate-rise rounded-card border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-4 ${cardSurface}`}
         >
           <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Background</h3>
           <div className="flex items-center justify-between gap-4">
@@ -394,7 +369,6 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
               checked={settings.minimizeToTray}
               label="Keep running in the tray"
               accentCss={accentCss}
-              isLight={isLight}
               onChange={(next) => onUpdateSettings({ minimizeToTray: next })}
             />
           </div>
@@ -409,7 +383,6 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
               checked={settings.startWithOs}
               label="Start when you sign in"
               accentCss={accentCss}
-              isLight={isLight}
               onChange={(next) => onUpdateSettings({ startWithOs: next })}
             />
           </div>
@@ -418,7 +391,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
         {/* Demo Mode Card */}
         <div
           style={{ "--i": 3 } as React.CSSProperties}
-          className={`animate-rise rounded-[20px] border px-[var(--space-card-x)] py-[var(--space-card-y)] flex items-center justify-between gap-4 ${cardSurface}`}
+          className={`animate-rise rounded-card border px-[var(--space-card-x)] py-[var(--space-card-y)] flex items-center justify-between gap-4 ${cardSurface}`}
         >
           <div className="min-w-0">
             <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Demo Mode</h3>
@@ -432,7 +405,6 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
             checked={settings.demoMode || demoLocked}
             label="Demo Mode"
             accentCss={accentCss}
-            isLight={isLight}
             disabled={demoLocked}
             onChange={(next) => onUpdateSettings({ demoMode: next })}
           />
@@ -443,11 +415,7 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-16 right-5 z-40 rounded-xl border px-3 py-2 backdrop-blur-xl shadow-xl flex items-center gap-3 text-[12.5px] font-medium ${
-            isLight
-              ? "bg-[#f8faff]/[0.95] border-black/[0.14] text-[#141418]"
-              : "bg-[#151722]/[0.95] border-white/[0.16] text-white"
-          }`}
+          className="fixed bottom-16 right-5 z-40 rounded-pop border px-3 py-2 backdrop-blur-xl shadow-xl flex items-center gap-3 text-[12.5px] font-medium popover"
         >
           <span>Removed &ldquo;{undoRoom}&rdquo;</span>
           <button

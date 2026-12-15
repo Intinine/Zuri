@@ -1,5 +1,4 @@
 import React from "react";
-import { contrastInk, isLightTheme, rgbToCss } from "../lib/color";
 import { castIcon, castKindLabel } from "../lib/devices";
 import type { CastDeviceDto, CastDto, SettingsDto } from "../types";
 import { DeviceDetailHeader } from "./DeviceDetailHeader";
@@ -25,18 +24,13 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
   onUpdateMeta,
   onOpenSettings,
 }) => {
-  const isLight = isLightTheme(settings.themeMode);
-  const accentCss = rgbToCss(settings.accentColor, 1);
-  const accentInk = contrastInk(settings.accentColor);
+  const accentCss = "var(--accent-color)";
+  const accentInk = "var(--on-accent)";
 
-  const primaryText = isLight ? "text-[#141418]" : "text-white";
-  const mutedText = isLight ? "text-[#141418]/72" : "text-white/72";
-  const cardSurface = isLight
-    ? "bg-white/[0.72] border-black/[0.09] shadow-xs"
-    : "bg-white/[0.07] border-white/[0.10]";
-  const neutralBtn = isLight
-    ? "bg-black/[0.07] hover:bg-black/[0.12] text-[#141418]"
-    : "bg-white/[0.10] hover:bg-white/[0.17] text-white";
+  const primaryText = "text-ink";
+  const mutedText = "text-ink/72";
+  const cardSurface = "surface";
+  const neutralBtn = "btn-quiet";
 
   const isActive = cast.activeId === device.id;
   const isConnecting = cast.connectingId === device.id;
@@ -69,7 +63,7 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
         onOpenSettings={onOpenSettings}
       />
 
-      <div className={`animate-rise rounded-[20px] border ${cardSurface}`}>
+      <div className={`animate-rise rounded-card border ${cardSurface}`}>
         <div className="flex items-center gap-3.5 px-[var(--space-card-x)] py-[var(--space-card-y)]">
           <span
             key={isActive ? "on" : "off"}
@@ -78,16 +72,14 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
                 ? {
                     backgroundColor: accentCss,
                     color: accentInk,
-                    boxShadow: `0 4px 14px ${rgbToCss(settings.accentColor, 0.35)}`,
+                    boxShadow: `0 4px 14px color-mix(in srgb, var(--accent-color) 35%, transparent)`,
                   }
                 : undefined
             }
             className={`w-[44px] h-[44px] rounded-full flex items-center justify-center shrink-0 transition-[background-color,box-shadow] duration-[var(--dur-base)] ${
               isActive
                 ? "animate-pop"
-                : isLight
-                  ? "bg-black/[0.07] text-[#141418]/70"
-                  : "bg-white/[0.10] text-white/75"
+                : "bg-wash text-ink/70"
             }`}
           >
             <Icon name={deviceIcon} className="w-[20px] h-[20px]" />
@@ -140,7 +132,7 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
       <p
         role="status"
         aria-live="polite"
-        style={isError ? { color: isLight ? "#b42318" : "#ff8a80" } : undefined}
+        style={isError ? { color: "var(--danger)" } : undefined}
         className={`text-[12.5px] font-medium mt-3 px-1 min-h-[18px] ${isError ? "" : mutedText}`}
       >
         {message ?? ""}

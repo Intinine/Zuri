@@ -10,7 +10,7 @@ use crate::dto::{
 };
 use zuri_core::{
     AppSettings, Command, DeviceMeta, DeviceTarget, Event, LightEngine, LightIconKind, LightMode,
-    Rgb, SavedDeviceRecord, SmartLight, Storage, ThemeMode, UniversalLightService, WizScene,
+    Rgb, SavedDeviceRecord, SmartLight, Storage, Theme, ThemeMode, UniversalLightService, WizScene,
 };
 use zuri_platform::{
     AppPaths, NativeNotifier, NativeWindowEffects, Notifier, OsAppPaths, WindowEffects,
@@ -192,13 +192,15 @@ impl AppState {
 /// holding the app-state lock.
 fn apply_backdrop(effects: &NativeWindowEffects, settings: &AppSettings, window: &WebviewWindow) {
     {
-        let dark_mode = settings.theme_mode != ThemeMode::Light;
+        // Only glass shows the desktop through; the other themes paint an opaque, light page.
+        let glass = settings.theme == Theme::Glass;
+        let dark_mode = glass && settings.theme_mode != ThemeMode::Light;
         let base: (u8, u8, u8) = if dark_mode {
             (12, 13, 18)
         } else {
             (242, 244, 249)
         };
-        let tint_rgb = if settings.accent_tint_enabled {
+        let tint_rgb = if glass && settings.accent_tint_enabled {
             let k = if dark_mode { 0.12_f32 } else { 0.14_f32 };
             let a = settings.accent_color;
             (
@@ -209,7 +211,7 @@ fn apply_backdrop(effects: &NativeWindowEffects, settings: &AppSettings, window:
         } else {
             base
         };
-        let transparency_enabled = settings.transparency_enabled;
+        let transparency_enabled = glass && settings.transparency_enabled;
         let opacity = settings.window_opacity as f32;
         let effects = *effects;
         // AppKit views and the Metal layer behind the macOS backdrop are
@@ -643,8 +645,11 @@ fn update_settings(
             let _ = tray.set_tooltip(Some(guard.tray_tooltip()));
         }
     }
-    if let Some(theme) = patch.theme_mode {
-        guard.settings.theme_mode = theme;
+    if let Some(theme) = patch.theme {
+        guard.settings.theme = theme;
+    }
+    if let Some(mode) = patch.theme_mode {
+        guard.settings.theme_mode = mode;
     }
     if let Some(enabled) = patch.transparency_enabled {
         guard.settings.transparency_enabled = enabled;
@@ -1287,7 +1292,7 @@ pub fn run() {
         .expect("error while building ZURI")
         .run(move |app, event| {
             // The last window closed (code None, not an explicit quit): stay in the tray.
-            if let RunEvent::ExitRequested { code: None, api, .. } = event
+            if let RunEvent::ExitRequested { code: None, ref api, .. } = event
                 && state_for_exit
                     .lock()
                     .map(|g| g.settings.minimize_to_tray)
