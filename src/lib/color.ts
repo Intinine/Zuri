@@ -299,15 +299,6 @@ export function computeTileColors(
   return { displayColor, iconColor, tileColor, bodyTintColor };
 }
 
-/** Shortest angular hue distance in degrees [0, 180] in OKLCH (returns 180 if either colour is near-achromatic). */
-export function hueDistanceDeg(a: Rgb, b: Rgb): number {
-  const oa = rgbToOklch(a);
-  const ob = rgbToOklch(b);
-  if (oa.c < 0.03 || ob.c < 0.03) return 180;
-  const diff = Math.abs(oa.h - ob.h) % 360;
-  return diff > 180 ? 360 - diff : diff;
-}
-
 export interface LightCapabilities {
   supportsWhite: boolean;
   supportsColor: boolean;

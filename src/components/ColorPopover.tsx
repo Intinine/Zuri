@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { contrastInk, hexToRgb, hsbToRgb, rgbToCss, rgbToHex, rgbToHsb } from "../lib/color";
+import { hexToRgb, hsbToRgb, rgbToCss, rgbToHex, rgbToHsb } from "../lib/color";
 import type { Rgb } from "../types";
 
 interface ColorPopoverProps {
   color: Rgb;
-  accentColor: Rgb;
-  isLight: boolean;
   mode?: "box" | "wheel";
   confirmLabel?: string;
   onChange: (rgb: Rgb) => void;
@@ -16,8 +14,6 @@ interface ColorPopoverProps {
 /** Theme-aware color popover supporting both SV box and HSB color wheel + hex input. */
 export const ColorPopover: React.FC<ColorPopoverProps> = ({
   color,
-  accentColor,
-  isLight,
   mode = "box",
   confirmLabel = "Done",
   onChange,
@@ -84,11 +80,7 @@ export const ColorPopover: React.FC<ColorPopoverProps> = ({
     <div
       role="dialog"
       aria-label="Color picker"
-      className={`rounded-2xl border p-3 flex flex-col gap-2.5 backdrop-blur-[18px] shadow-[0_18px_40px_rgba(0,0,0,0.42)] ${
-        isLight
-          ? "bg-[#f8faff]/[0.96] border-black/[0.14] text-[#11131a]"
-          : "bg-[#12141e]/[0.95] border-white/[0.16] text-white"
-      }`}
+      className="rounded-2xl border p-3 flex flex-col gap-2.5 backdrop-blur-[18px] shadow-[0_18px_40px_rgba(0,0,0,0.42)] popover"
     >
       {mode === "wheel" ? (
         <div className="flex items-center justify-center py-1">
@@ -144,7 +136,7 @@ export const ColorPopover: React.FC<ColorPopoverProps> = ({
               }
             }}
             style={{ backgroundColor: pureHueCss }}
-            className="relative w-full h-[116px] rounded-[10px] overflow-hidden cursor-crosshair select-none"
+            className="relative w-full h-[116px] rounded-control overflow-hidden cursor-crosshair select-none"
           >
             <div
               className="absolute inset-0"
@@ -182,9 +174,7 @@ export const ColorPopover: React.FC<ColorPopoverProps> = ({
       {/* Footer: Preview + Hex Input + Confirm/Done */}
       <div className="flex items-center gap-2">
         <span
-          className={`w-6 h-6 rounded-[7px] border shrink-0 ${
-            isLight ? "border-black/15" : "border-white/20"
-          }`}
+          className="w-6 h-6 rounded-[7px] border shrink-0 border-ink/15"
           style={{ backgroundColor: previewCss }}
         />
         <input
@@ -202,11 +192,7 @@ export const ColorPopover: React.FC<ColorPopoverProps> = ({
               onChange(rgb);
             }
           }}
-          className={`flex-1 min-w-0 h-[28px] px-2 rounded-lg border font-mono text-[12px] font-semibold outline-none ${
-            isLight
-              ? "bg-white/80 border-black/15 text-[#11131a] focus:border-black/40"
-              : "bg-white/[0.08] border-white/15 text-white focus:border-white/40"
-          }`}
+          className="flex-1 min-w-0 h-[28px] px-2 rounded-lg border font-mono text-[12px] font-semibold outline-none field"
         />
         <button
           type="button"
@@ -217,8 +203,8 @@ export const ColorPopover: React.FC<ColorPopoverProps> = ({
             onClose();
           }}
           style={{
-            backgroundColor: rgbToCss(accentColor, 1),
-            color: contrastInk(accentColor),
+            backgroundColor: "var(--accent-color)",
+            color: "var(--on-accent)",
           }}
           className="h-[28px] px-3 rounded-lg text-[12px] font-semibold transition-opacity hover:opacity-90 cursor-pointer shrink-0"
         >

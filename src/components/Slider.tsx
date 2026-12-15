@@ -129,19 +129,19 @@ export const Slider: React.FC<SliderProps> = ({
           height: "var(--slider-track-height)",
           background: variant === "gradient" ? gradient : "var(--range-track)",
         }}
-        className="relative w-full rounded-full"
+        className="relative w-full rounded-knob"
       >
         {variant === "fill" && (
           <div
             aria-hidden="true"
             style={{
               width: `${pct}%`,
-              backgroundColor: fillColor,
+              backgroundColor: `var(--slider-fill, ${fillColor})`,
               transition: dragging
                 ? "none"
                 : "width var(--tile-transition-duration) var(--tile-transition-easing)",
             }}
-            className="absolute inset-y-0 left-0 rounded-l-full pointer-events-none"
+            className="absolute inset-y-0 left-0 rounded-l-knob pointer-events-none"
           />
         )}
 
@@ -168,12 +168,13 @@ export const Slider: React.FC<SliderProps> = ({
             width: "var(--slider-thumb-size)",
             height: "var(--slider-thumb-size)",
             backgroundColor: "var(--slider-thumb-bg)",
+            border: "var(--slider-thumb-border)",
             boxShadow: "var(--slider-thumb-shadow)",
             transition: dragging
               ? "transform 100ms ease"
               : "left var(--tile-transition-duration) var(--tile-transition-easing), transform 100ms ease",
           }}
-          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none motion-reduce:transition-none ${
+          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-knob pointer-events-none motion-reduce:transition-none ${
             dragging ? "scale-110" : "scale-100"
           }`}
         />
