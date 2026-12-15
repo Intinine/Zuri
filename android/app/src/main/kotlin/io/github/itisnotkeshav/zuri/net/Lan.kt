@@ -56,15 +56,18 @@ class NsdBrowser(context: Context, private val multicast: MulticastHold) : MdnsB
         val started = runCatching { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }.isSuccess
         val results = LinkedHashMap<String, MdnsService>()
         if (started) {
-            val deadline = System.currentTimeMillis() + timeoutMs
-            while (true) {
-                val left = deadline - System.currentTimeMillis()
-                if (left <= 0) break
-                val info = withTimeoutOrNull(left) { found.receiveCatching().getOrNull() } ?: break
-                if (info.serviceName in results) continue
-                resolve(info, left.coerceAtMost(2500))?.let { results[info.serviceName] = it }
+            try {
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (true) {
+                    val left = deadline - System.currentTimeMillis()
+                    if (left <= 0) break
+                    val info = withTimeoutOrNull(left) { found.receiveCatching().getOrNull() } ?: break
+                    if (info.serviceName in results) continue
+                    resolve(info, left.coerceAtMost(2500))?.let { results[info.serviceName] = it }
+                }
+            } finally {
+                runCatching { nsd.stopServiceDiscovery(listener) }
             }
-            runCatching { nsd.stopServiceDiscovery(listener) }
         } else {
             delay(0)
         }
@@ -75,20 +78,24 @@ class NsdBrowser(context: Context, private val multicast: MulticastHold) : MdnsB
     private suspend fun resolve(info: NsdServiceInfo, timeoutMs: Long): MdnsService? = resolveLock.withLock {
         withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { cont ->
-                runCatching {
-                    nsd.resolveService(info, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                            if (cont.isActive) cont.resume(null)
-                        }
+                val resolveListener = object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                        if (cont.isActive) cont.resume(null)
+                    }
 
-                        override fun onServiceResolved(s: NsdServiceInfo) {
-                            // From Android 14 a service lists all its addresses and `host` may be its IPv6 one.
-                            val hosts = if (Build.VERSION.SDK_INT >= 34) s.hostAddresses else listOfNotNull(s.host)
-                            val ip = hosts.firstOrNull { it is Inet4Address }?.hostAddress
-                            val txt = s.attributes.mapValues { (_, v) -> v?.decodeToString() ?: "" }
-                            if (cont.isActive) cont.resume(ip?.let { MdnsService(s.serviceName, it, s.port, txt) })
-                        }
-                    })
+                    override fun onServiceResolved(s: NsdServiceInfo) {
+                        // From Android 14 a service lists all its addresses and `host` may be its IPv6 one.
+                        val hosts = if (Build.VERSION.SDK_INT >= 34) s.hostAddresses else listOfNotNull(s.host)
+                        val ip = hosts.firstOrNull { it is Inet4Address }?.hostAddress
+                        val txt = s.attributes.mapValues { (_, v) -> v?.decodeToString() ?: "" }
+                        if (cont.isActive) cont.resume(ip?.let { MdnsService(s.serviceName, it, s.port, txt) })
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 34) {
+                    cont.invokeOnCancellation { runCatching { nsd.stopServiceResolution(resolveListener) } }
+                }
+                runCatching {
+                    nsd.resolveService(info, resolveListener)
                 }.onFailure { if (cont.isActive) cont.resume(null) }
             }
         }

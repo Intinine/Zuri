@@ -1,5 +1,6 @@
 package io.github.itisnotkeshav.zuri
 
+import io.github.itisnotkeshav.zuri.automation.Scheduler
 import io.github.itisnotkeshav.zuri.core.Automation
 import io.github.itisnotkeshav.zuri.core.AutomationAction
 import io.github.itisnotkeshav.zuri.core.DeviceGroup
@@ -40,9 +41,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.BufferedReader
+import java.io.StringReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.util.Calendar
+import java.util.TimeZone
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
@@ -84,13 +89,15 @@ class ProtocolTest {
     /** Wi-Fi drops broadcasts, so a light that misses the first ask still has to be found. */
     @Test fun searchAsksAgainWhenAPacketIsLost() = runBlocking {
         DatagramSocket(0, InetAddress.getLoopbackAddress()).use { light ->
-            thread {
+            light.soTimeout = 1500
+            val responder = thread {
                 val p = DatagramPacket(ByteArray(64), 64)
                 light.receive(p) // lost
                 light.receive(p)
                 light.send(DatagramPacket("here".toByteArray(), 4, p.socketAddress))
             }
             val replies = Net.udpCollect(listOf(light.localAddress), light.localPort, "ask".toByteArray(), 1000)
+            responder.join(2000)
             assertEquals(listOf("here"), replies.map { it.second.decodeToString() })
         }
     }
@@ -128,8 +135,11 @@ class ProtocolTest {
         val power = LifxProvider.setPowerPacket(true, 300)
         assertEquals(42, power.size)
         assertEquals(42, (power[0].toInt() and 0xFF) or ((power[1].toInt() and 0xFF) shl 8))
+        assertEquals(0x02, power[22].toInt() and 0xFF) // ack_required
         assertEquals(117, (power[32].toInt() and 0xFF) or ((power[33].toInt() and 0xFF) shl 8))
-        assertEquals(49, LifxProvider.setColorPacket(0, 0, 65535, 3500, 300).size)
+        val color = LifxProvider.setColorPacket(0, 0, 65535, 3500, 300)
+        assertEquals(49, color.size)
+        assertEquals(0x02, color[22].toInt() and 0xFF)
 
         val pkt = ByteArray(88)
         byteArrayOf(0xd0.toByte(), 0x73, 0xd5.toByte(), 0x01, 0x02, 0x03).copyInto(pkt, 8)
@@ -279,5 +289,35 @@ class ProtocolTest {
         val s = AppSettings(fanRooms = mapOf("f1" to "Office", "f2" to "Bedroom"), castRooms = mapOf("c1" to "office")).forgetRoom("Office")
         assertEquals(mapOf("f2" to "Bedroom"), s.fanRooms)
         assertTrue(s.castRooms.isEmpty())
+    }
+
+    @Test fun yeelightSkipsUnsolicitedPropsNotifications() {
+        val stream = """
+            {"method":"props","params":{"power":"on"}}
+            {"id":7,"result":["ok"]}
+        """.trimIndent()
+        val line = YeelightProvider.readResponseLine(BufferedReader(StringReader(stream)), expectedId = 7)
+        assertEquals("""{"id":7,"result":["ok"]}""", line)
+    }
+
+    @Test fun fanProtocolHandlesProxyPrefix() {
+        val state = hex("""{"device_id":"A1B2C3D4E5F6","message_id":"1","state_string":"147,0,0"}""")
+        val pkt = "PROXY TCP4 192.168.1.10 192.168.1.20 5000 5625\r\n$state"
+        assertEquals(FanPacket.State("a1b2c3d4e5f6", FanState.fromBits(147)), FanProtocol.parse(pkt.toByteArray()))
+    }
+
+    @Test fun schedulerNextDueAndLateThreshold() {
+        val cal = Calendar.getInstance(TimeZone.getDefault()).apply {
+            set(2026, Calendar.DECEMBER, 14, 7, 29, 45) // Monday (day bit 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        assertEquals(0, Scheduler.weekday(cal))
+        val due = Scheduler.nextDue(listOf(sample()), cal.timeInMillis)!!
+        val dueCal = Calendar.getInstance().apply { timeInMillis = due }
+        assertEquals(7, dueCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(30, dueCal.get(Calendar.MINUTE))
+        assertFalse(Scheduler.isLate(due, due + 60_000L))
+        assertTrue(Scheduler.isLate(due, due + 180_000L))
+        assertNull(Scheduler.nextDue(listOf(sample().copy(enabled = false)), cal.timeInMillis))
     }
 }

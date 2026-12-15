@@ -16,7 +16,7 @@ interface DeviceTileProps {
   spinSeconds?: number;
   actionLabel: string;
   onAction: () => void;
-  onOpen: () => void;
+  onOpen: (opener?: HTMLElement | null) => void;
 }
 
 /** A fan, speaker or TV in the device list, styled like a light tile. The round
@@ -38,11 +38,11 @@ export const DeviceTile: React.FC<DeviceTileProps> = ({
       role="button"
       tabIndex={0}
       aria-label={`Open ${name}`}
-      onClick={onOpen}
+      onClick={(e) => onOpen(e.currentTarget)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onOpen();
+          onOpen(e.currentTarget);
         }
       }}
       data-on={active}

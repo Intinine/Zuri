@@ -48,12 +48,14 @@ class FanController(private val multicast: MulticastHold) {
 
     private val seen = HashMap<String, Long>()
     private val entries = LinkedHashMap<String, Fan>()
+    private var startRefs = 0
     @Volatile private var thread: Thread? = null
     @Volatile private var socket: DatagramSocket? = null
 
-    /** Starts listening (idempotent). Holds the multicast lock while running. */
+    /** Starts listening (ref-counted so foreground UI and background automations don't collide). */
     @Synchronized
     fun start() {
+        startRefs++
         if (thread != null) return
         val s = runCatching {
             DatagramSocket(null).apply {
@@ -74,6 +76,8 @@ class FanController(private val multicast: MulticastHold) {
 
     @Synchronized
     fun stop() {
+        if (startRefs > 0) startRefs--
+        if (startRefs > 0) return
         thread ?: return
         thread = null
         socket?.close()

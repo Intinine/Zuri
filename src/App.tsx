@@ -77,7 +77,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!opened) return;
+    if (!opened || activeTab !== "devices") return;
     const onKeyDown = (e: KeyboardEvent) => {
       // Escape closes the innermost thing first: a menu, dialog or rename box, then the panel.
       if (e.key !== "Escape" || e.target instanceof HTMLInputElement) return;
@@ -86,7 +86,22 @@ export const App: React.FC = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [opened, closePanel]);
+  }, [opened, activeTab, closePanel]);
+
+  useEffect(() => {
+    if (!snapshot || !opened) return;
+    const exists =
+      opened.kind === "add" ||
+      (opened.kind === "light"
+        ? snapshot.lights.some((l) => l.ipAddress === opened.id)
+        : opened.kind === "fan"
+          ? snapshot.fans.fans.some((f) => f.id === opened.id)
+          : snapshot.cast.devices.some((d) => d.id === opened.id));
+    if (!exists) {
+      setOpened(null);
+      setLightSettingsOpen(false);
+    }
+  }, [snapshot, opened]);
 
   if (!snapshot) {
     return (
@@ -136,8 +151,9 @@ export const App: React.FC = () => {
       ? "transparent"
       : windowSurfaceColor(settings, systemPrefersLight);
 
-  const openPanel = (next: DeviceSelection) => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const openPanel = (next: DeviceSelection, openerEl?: HTMLElement | null) => {
+    const opener =
+      openerEl ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     openerRef.current = opener;
     openerBox.current = opener?.getBoundingClientRect() ?? null;
     setOpened(next);

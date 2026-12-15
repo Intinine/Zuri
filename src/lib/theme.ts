@@ -49,7 +49,12 @@ const vars = (v: Record<string, string>) => v as CSSProperties;
 /** Custom properties for a device that is on; each theme's tile rules choose what to do with them. */
 export const glowVars = (glow: Rgb): CSSProperties => {
   const loud = loudColor(glow);
-  return vars({ "--glow": rgbToCss(glow), "--loud": loud, "--loud-ink": inkOn(loud) });
+  return vars({
+    "--glow": rgbToCss(glow),
+    "--glow-ink": inkOn(rgbToHex(glow)),
+    "--loud": loud,
+    "--loud-ink": inkOn(loud),
+  });
 };
 
 /** Poster derives its whole palette (index.css) from a screen colour and its ink. */

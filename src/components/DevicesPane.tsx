@@ -27,7 +27,7 @@ interface DevicesPaneProps {
   settings: SettingsDto;
   isLight: boolean;
   /** Opens a device, or the Add device panel, in place of this list. */
-  onOpen: (target: DeviceSelection) => void;
+  onOpen: (target: DeviceSelection, opener?: HTMLElement | null) => void;
   onTogglePower: (ip: string, isOn: boolean) => void;
   onToggleRoomPower: (room: string, isOn: boolean) => void;
   onFanCommand: (id: string, command: FanCommand) => void;
@@ -84,7 +84,8 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
     setCollapsedRooms((prev) => ({ ...prev, [roomName]: !prev[roomName] }));
   };
 
-  const openAdd = () => onOpen({ kind: "add" });
+  const openAdd = (e: React.MouseEvent<HTMLButtonElement>) =>
+    onOpen({ kind: "add" }, e.currentTarget);
   const deviceCount = lights.length + fans.length + cast.devices.length;
   const hasAnything = deviceCount > 0;
 
@@ -252,7 +253,7 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
                                 light={entry.light}
                                 isLightMode={isLight}
                                 onTogglePower={onTogglePower}
-                                onOpen={() => onOpen({ kind: "light", id: entry.light.ipAddress })}
+                                onOpen={(el) => onOpen({ kind: "light", id: entry.light.ipAddress }, el)}
                               />
                             )}
                             {entry.kind === "fan" && (() => {
@@ -273,7 +274,7 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
                                   onAction={() =>
                                     onFanCommand(fan.id, { kind: "power", value: !on })
                                   }
-                                  onOpen={() => onOpen({ kind: "fan", id: fan.id })}
+                                  onOpen={(el) => onOpen({ kind: "fan", id: fan.id }, el)}
                                 />
                               );
                             })()}
@@ -300,7 +301,7 @@ export const DevicesPane: React.FC<DevicesPaneProps> = ({
                                       : `Cast laptop audio to ${device.displayName}`
                                   }
                                   onAction={() => onCastToggle(device.id)}
-                                  onOpen={() => onOpen({ kind: "cast", id: device.id })}
+                                  onOpen={(el) => onOpen({ kind: "cast", id: device.id }, el)}
                                 />
                               );
                             })()}

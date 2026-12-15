@@ -25,9 +25,11 @@ import io.github.itisnotkeshav.zuri.net.Fan
 import io.github.itisnotkeshav.zuri.net.FanController
 import io.github.itisnotkeshav.zuri.net.MulticastHold
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +38,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
@@ -95,6 +100,9 @@ class Hub(
     private var realSettings: AppSettings? = null
     private var realLights: List<SmartLight> = emptyList()
     private val debouncers = HashMap<String, Job>()
+    private val loadMutex = Mutex()
+    private val devicesSaveMutex = Mutex()
+    private val settingsSaveMutex = Mutex()
 
     val state: StateFlow<UiState> = combine(core, fans.fans, fans.listenError, cast.ui) { c, f, fe, cu ->
         UiState(c.lights, c.settings, f, fe, cu, c.isScanning, c.isRefreshing, c.status, c.loaded)
@@ -105,11 +113,12 @@ class Hub(
 
     // ------------------------------------------------------------------ lifecycle
 
-    /** Loads saved settings and lights once. Safe to call again. */
-    fun load() {
+    /** Loads saved settings and lights once off the main thread. Safe to call again. */
+    suspend fun load() = loadMutex.withLock {
         if (core.value.loaded) return
-        val s = storage.loadSettings()
-        val lights = storage.loadDevices().map { it.toLight() }
+        val (s, lights) = withContext(Dispatchers.IO) {
+            storage.loadSettings() to storage.loadDevices().map { it.toLight() }
+        }
         core.value = Core(lights = lights, settings = s.copy(demoMode = false), loaded = true)
         if (s.demoMode) setDemo(true) else if (lights.isNotEmpty()) refreshAll()
     }
@@ -130,15 +139,25 @@ class Hub(
 
     private fun saveDevices() {
         if (demo) return
-        val records = core.value.lights.map(SavedDevice::of)
-        scope.launch { storage.saveDevices(records) }
+        scope.launch {
+            devicesSaveMutex.withLock {
+                if (demo) return@withLock
+                val records = core.value.lights.map(SavedDevice::of)
+                storage.saveDevices(records)
+            }
+        }
     }
 
     private fun saveSettings() {
-        val s = settings
-        val toSave = if (s.demoMode) (realSettings ?: s).copy(theme = s.theme, demoMode = true) else s
-        scope.launch { storage.saveSettings(toSave) }
-        onAutomationsChanged(toSave.automations)
+        val snapshot = settings
+        onAutomationsChanged((if (snapshot.demoMode) realSettings ?: snapshot else snapshot).automations)
+        scope.launch {
+            settingsSaveMutex.withLock {
+                val s = settings
+                val toSave = if (s.demoMode) (realSettings ?: s).copy(theme = s.theme, demoMode = true) else s
+                storage.saveSettings(toSave)
+            }
+        }
     }
 
     private fun setSettings(save: Boolean = true, f: (AppSettings) -> AppSettings) {
@@ -161,10 +180,12 @@ class Hub(
 
     private fun debounced(key: String, block: suspend LightService.() -> Unit) {
         if (demo) return
-        debouncers.remove(key)?.cancel()
-        debouncers[key] = scope.launch {
-            delay(150)
-            runCatching { service.block() }
+        synchronized(debouncers) {
+            debouncers.remove(key)?.cancel()
+            debouncers[key] = scope.launch {
+                delay(150)
+                runCatching { service.block() }
+            }
         }
     }
 
@@ -239,8 +260,8 @@ class Hub(
 
     // ------------------------------------------------------------------ many lights
 
-    /** Sets power, and optionally brightness and white temperature, on every light [matches] picks. */
-    private fun applyLights(matches: (SmartLight) -> Boolean, on: Boolean, brightness: Int?, kelvin: Int?): Int {
+    /** Sets power, and optionally brightness and white temperature, on every light [matches] picks, awaiting delivery. */
+    private suspend fun applyLightsAndAwait(matches: (SmartLight) -> Boolean, on: Boolean, brightness: Int?, kelvin: Int?): Int {
         val changed = mutableListOf<SmartLight>()
         core.update { c ->
             c.copy(lights = c.lights.map { l ->
@@ -252,20 +273,24 @@ class Hub(
                 n
             })
         }
-        if (!demo) for (l in changed) scope.launch {
-            runCatching {
-                val p = service.of(l.protocol) ?: return@runCatching
-                if (on && brightness != null) p.setBrightness(l.ipAddress, l.brightness)
-                if (on && kelvin != null) p.setTemperature(l.ipAddress, l.colorTemperature)
-                p.setPower(l.ipAddress, on)
-            }
+        if (!demo && changed.isNotEmpty()) coroutineScope {
+            changed.map { l ->
+                async {
+                    runCatching {
+                        val p = service.of(l.protocol) ?: return@runCatching
+                        if (on && brightness != null) p.setBrightness(l.ipAddress, l.brightness)
+                        if (on && kelvin != null) p.setTemperature(l.ipAddress, l.colorTemperature)
+                        p.setPower(l.ipAddress, on)
+                    }
+                }
+            }.awaitAll()
         }
         return changed.size
     }
 
     /** The one path the room switch, group switch and automations share. Returns (reached, problems). */
     private suspend fun switchDevices(lights: (SmartLight) -> Boolean, fanIds: List<String>, on: Boolean): Pair<Int, List<String>> {
-        var reached = applyLights(lights, on, null, null)
+        var reached = applyLightsAndAwait(lights, on, null, null)
         val problems = mutableListOf<String>()
         for (id in fanIds) {
             val err = fanSend(id, FanCommand.Power(on))
@@ -282,7 +307,9 @@ class Hub(
         if (problems.isNotEmpty()) status(problems.joinToString(". "))
     }
 
-    fun setAllPower(on: Boolean) = applyLights({ true }, on, null, null)
+    fun setAllPower(on: Boolean) {
+        scope.launch { applyLightsAndAwait({ true }, on, null, null) }
+    }
 
     private suspend fun switchGroup(groupId: String, on: Boolean): List<String> {
         val g = settings.groups.firstOrNull { it.id == groupId } ?: return listOf("That group was deleted")
@@ -529,9 +556,9 @@ class Hub(
         for (action in a.actions) when (action) {
             is AutomationAction.Lights -> {
                 val n = when (val sc = action.scope) {
-                    LightScope.All -> applyLights({ true }, action.power, action.brightness, action.kelvin)
-                    is LightScope.Room -> applyLights({ it.roomName.equals(sc.value.trim(), ignoreCase = true) }, action.power, action.brightness, action.kelvin)
-                    is LightScope.Light -> applyLights({ it.hasKey(sc.value) }, action.power, action.brightness, action.kelvin)
+                    LightScope.All -> applyLightsAndAwait({ true }, action.power, action.brightness, action.kelvin)
+                    is LightScope.Room -> applyLightsAndAwait({ it.roomName.equals(sc.value.trim(), ignoreCase = true) }, action.power, action.brightness, action.kelvin)
+                    is LightScope.Light -> applyLightsAndAwait({ it.hasKey(sc.value) }, action.power, action.brightness, action.kelvin)
                 }
                 if (n == 0) problems += when (val sc = action.scope) {
                     LightScope.All -> "No lights are set up"

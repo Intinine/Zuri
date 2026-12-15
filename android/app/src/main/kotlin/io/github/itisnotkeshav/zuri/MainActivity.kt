@@ -53,15 +53,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        pendingCast = savedInstanceState?.getString(STATE_PENDING_CAST)
         val hub = graph.hub
-        hub.load()
 
         var section = Section.Devices
         var route: Route? = null
         if (BuildConfig.DEBUG) {
-            // Screenshot hooks: adb shell am start -n ... --es theme Poster --es screen light --ez demo true
-            intent.getStringExtra("theme")?.let { name -> ThemeId.entries.firstOrNull { it.name.equals(name, true) }?.let(hub::setTheme) }
-            if (intent.getBooleanExtra("demo", false)) hub.setDemo(true)
             when (intent.getStringExtra("screen")) {
                 "automations" -> section = Section.Automations
                 "settings" -> section = Section.Settings
@@ -87,7 +84,17 @@ class MainActivity : ComponentActivity() {
         setContent { ZuriRoot(env) }
 
         lifecycleScope.launch {
+            hub.load()
+            if (BuildConfig.DEBUG) {
+                // Screenshot hooks: adb shell am start -n ... --es theme Poster --es screen light --ez demo true
+                intent.getStringExtra("theme")?.let { name -> ThemeId.entries.firstOrNull { it.name.equals(name, true) }?.let(hub::setTheme) }
+                if (intent.getBooleanExtra("demo", false)) hub.setDemo(true)
+            }
+        }
+
+        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                hub.load()
                 app.inForeground = true
                 graph.fans.start()
                 try {
@@ -99,6 +106,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         handleCastIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingCast?.let { outState.putString(STATE_PENDING_CAST, it) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -143,5 +155,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** A Cast device id to start casting to (from an automation's notification). */
         const val EXTRA_CAST = "zuri.cast.device"
+        private const val STATE_PENDING_CAST = "zuri.pending_cast"
     }
 }

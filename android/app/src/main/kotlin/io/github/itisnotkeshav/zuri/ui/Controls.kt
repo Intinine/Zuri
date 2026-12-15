@@ -11,8 +11,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,7 +53,15 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,9 +96,16 @@ fun ZSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier
         t.id == ThemeId.Revu -> Color.White
         else -> c.ink
     }
-    var m = modifier.size(48.dp, 28.dp).clip(shape).background(track)
+    var m = modifier
+        .size(48.dp, 28.dp)
+        .clip(shape)
+        .background(track)
+        .semantics {
+            role = Role.Switch
+            stateDescription = if (checked) "On" else "Off"
+        }
     if (!checked) m = m.border(Z.shapes.border, if (t.id == ThemeId.Revu) Color.Transparent else c.line, shape)
-    if (onChange != null) m = m.clickable { onChange(!checked) }
+    if (onChange != null) m = m.clickable(role = Role.Switch) { onChange(!checked) }
     Box(m.padding(4.dp)) {
         var k = Modifier.offset(x = x).size(20.dp)
         if (t.id == ThemeId.Revu) k = k.shadow(2.dp, shape)
@@ -133,7 +146,15 @@ fun ZButton(
 }
 
 @Composable
-fun ZIconButton(icon: String, onClick: () -> Unit, modifier: Modifier = Modifier, tone: Tone = Tone.Quiet, size: Dp = 44.dp, rotate: Float = 0f) {
+fun ZIconButton(
+    icon: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: Tone = Tone.Quiet,
+    size: Dp = 44.dp,
+    rotate: Float = 0f,
+    description: String = icon,
+) {
     val c = Z.c
     val shape = Z.shapes.control
     val (bg, fg) = when (tone) {
@@ -142,7 +163,14 @@ fun ZIconButton(icon: String, onClick: () -> Unit, modifier: Modifier = Modifier
         Tone.Quiet -> c.raised to c.ink
         Tone.Danger -> Color.Transparent to c.danger
     }
-    var m = modifier.size(size).clip(shape).background(bg)
+    var m = modifier
+        .size(size)
+        .clip(shape)
+        .background(bg)
+        .semantics {
+            role = Role.Button
+            contentDescription = description
+        }
     if (tone == Tone.Secondary || tone == Tone.Danger) m = m.border(Z.shapes.border, if (tone == Tone.Danger) c.danger else c.line, shape)
     Box(m.opener(shape, onClick = onClick), contentAlignment = Alignment.Center) {
         ZIcon(icon, fg, Modifier.rotate(rotate), size = size * 0.45f)
@@ -221,16 +249,27 @@ private fun frac(x: Float, width: Int) = (x / width.coerceAtLeast(1)).coerceIn(0
 
 /** Down, then drag: calls [onFraction] with the finger's position. */
 private fun Modifier.scrub(onFraction: (Float) -> Unit, onEnd: () -> Unit = {}): Modifier = pointerInput(Unit) {
-    coroutineScope {
-        launch {
-            detectTapGestures { onFraction(frac(it.x, size.width)); onEnd() }
-        }
-        launch {
-            detectHorizontalDragGestures(onDragEnd = onEnd) { change, _ ->
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        down.consume()
+        onFraction(frac(down.position.x, size.width))
+        var pointerId = down.id
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == pointerId }
+                ?: event.changes.firstOrNull()
+                ?: break
+            pointerId = change.id
+            if (!change.pressed) {
+                change.consume()
+                break
+            }
+            if (change.positionChanged()) {
                 change.consume()
                 onFraction(frac(change.position.x, size.width))
             }
         }
+        onEnd()
     }
 }
 
@@ -270,6 +309,13 @@ fun LevelSlider(
             .clip(shape)
             .background(c.raised)
             .border(Z.shapes.border, c.line, shape)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = value.toFloat(),
+                    range = range.first.toFloat()..range.last.toFloat(),
+                )
+            }
             .scrub({ change(range.first + Math.round(it * span)) }),
     ) {
         Legend(c.ink)
@@ -297,7 +343,14 @@ fun TrackSlider(
     val change by rememberUpdatedState(onChange)
     val shape = Z.shapes.control
     val f = fraction.coerceIn(0f, 1f)
-    BoxWithConstraints(modifier.fillMaxWidth().height(40.dp).scrub({ change(it) }), contentAlignment = Alignment.CenterStart) {
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(f, 0f..1f) }
+            .scrub({ change(it) }),
+        contentAlignment = Alignment.CenterStart,
+    ) {
         val w = maxWidth
         Box(
             Modifier.fillMaxWidth().height(14.dp).clip(shape)

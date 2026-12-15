@@ -65,6 +65,8 @@ class CastSession(private val device: CastDevice) {
                 try {
                     session(inbox, url, stop, onPlaying)
                 } finally {
+                    // Close the socket before exiting coroutineScope so reader unblocks from readFrame().
+                    runCatching { socket.close() }
                     reader.cancel()
                 }
             }

@@ -55,7 +55,12 @@ class PlaybackCapture(projection: MediaProjection) {
             .build()
         val min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         record = buildRecord(config, format, maxOf(min, FRAME_BYTES * 8))
-        record.startRecording()
+        try {
+            record.startRecording()
+        } catch (t: Throwable) {
+            runCatching { record.release() }
+            throw t
+        }
         thread = Thread({
             val buf = ByteArray(FRAME_BYTES)
             while (running) {
@@ -92,8 +97,8 @@ class PlaybackCapture(projection: MediaProjection) {
     fun stop() {
         running = false
         runCatching { record.stop() }
-        thread.join(500)
-        record.release()
+        thread.join(1000)
+        if (!thread.isAlive) runCatching { record.release() }
     }
 }
 
@@ -103,6 +108,7 @@ class StreamServer(private val nextFrame: () -> ByteArray, private val peer: Str
     val url: String
     private val path: String
     private val clients = CopyOnWriteArrayList<LinkedBlockingQueue<ByteArray>>()
+    private val activeSockets = CopyOnWriteArrayList<Socket>()
     @Volatile private var running = true
 
     init {
@@ -138,44 +144,54 @@ class StreamServer(private val nextFrame: () -> ByteArray, private val peer: Str
         }
     }
 
-    private fun serve(sock: Socket) = sock.use { s ->
-        s.soTimeout = 5000
-        val req = StringBuilder()
-        val input = s.getInputStream()
-        val buf = ByteArray(1024)
-        while (!req.contains("\r\n\r\n")) {
-            val n = runCatching { input.read(buf) }.getOrDefault(-1)
-            if (n <= 0 || req.length > 8192) return
-            req.append(String(buf, 0, n, Charsets.ISO_8859_1))
-        }
-        val parts = req.lineSequence().first().split(' ')
-        val method = parts.getOrElse(0) { "" }
-        val target = parts.getOrElse(1) { "" }
-        val out: OutputStream = s.getOutputStream()
-        if (target != path || (method != "GET" && method != "HEAD")) {
-            out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
-            return
-        }
-        out.write("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nCache-Control: no-cache, no-store\r\nConnection: close\r\n\r\n".toByteArray())
-        if (method == "HEAD") return
-        s.tcpNoDelay = true
-        out.write(wavHeader(SAMPLE_RATE, CHANNELS))
-        val q = LinkedBlockingQueue<ByteArray>(64)
-        clients += q
+    private fun serve(sock: Socket) {
+        activeSockets += sock
         try {
-            while (running) {
-                val frame = q.poll(1, TimeUnit.SECONDS) ?: continue
-                out.write(frame)
+            sock.use { s ->
+                s.soTimeout = 5000
+                val req = StringBuilder()
+                val input = s.getInputStream()
+                val buf = ByteArray(1024)
+                while (!req.contains("\r\n\r\n")) {
+                    val n = runCatching { input.read(buf) }.getOrDefault(-1)
+                    if (n <= 0 || req.length > 8192) return
+                    req.append(String(buf, 0, n, Charsets.ISO_8859_1))
+                }
+                val parts = req.lineSequence().first().split(' ')
+                val method = parts.getOrElse(0) { "" }
+                val target = parts.getOrElse(1) { "" }
+                val out: OutputStream = s.getOutputStream()
+                if (target != path || (method != "GET" && method != "HEAD")) {
+                    out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    return
+                }
+                out.write("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nCache-Control: no-cache, no-store\r\nConnection: close\r\n\r\n".toByteArray())
+                if (method == "HEAD") return
+                s.tcpNoDelay = true
+                out.write(wavHeader(SAMPLE_RATE, CHANNELS))
+                val q = LinkedBlockingQueue<ByteArray>(64)
+                clients += q
+                try {
+                    while (running) {
+                        val frame = q.poll(1, TimeUnit.SECONDS) ?: continue
+                        if (frame.isEmpty()) break
+                        out.write(frame)
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    clients -= q
+                }
             }
-        } catch (_: Exception) {
         } finally {
-            clients -= q
+            activeSockets -= sock
         }
     }
 
     fun close() {
         running = false
         runCatching { server.close() }
+        for (q in clients) q.offer(ByteArray(0))
+        for (s in activeSockets) runCatching { s.close() }
     }
 
     companion object {

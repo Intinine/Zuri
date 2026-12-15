@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -28,16 +30,20 @@ class YeelightProvider : LightProvider {
     }
 
     override suspend fun query(ip: String): SmartLight? {
-        val cmd = """{"id":${nextId.incrementAndGet()},"method":"get_prop","params":["power","bright","ct","rgb","name","model"]}""" + "\r\n"
-        return parseGetProp(tcp(ip, cmd, 1200) ?: return null, ip)
+        val id = nextId.incrementAndGet()
+        val cmd = """{"id":$id,"method":"get_prop","params":["power","bright","ct","rgb","name","model"]}""" + "\r\n"
+        return parseGetProp(tcp(ip, cmd, 1200, id) ?: return null, ip)
     }
 
-    private suspend fun rpc(ip: String, method: String, params: String): Boolean =
-        tcp(ip, """{"id":${nextId.incrementAndGet()},"method":"$method","params":$params}""" + "\r\n", 1000) != null
+    private suspend fun rpc(ip: String, method: String, params: String): Boolean {
+        val id = nextId.incrementAndGet()
+        return tcp(ip, """{"id":$id,"method":"$method","params":$params}""" + "\r\n", 1000, id) != null
+    }
 
     override suspend fun setPower(ip: String, on: Boolean): Boolean {
         val p = if (on) "on" else "off"
-        val reply = tcp(ip, """{"id":${nextId.incrementAndGet()},"method":"set_power","params":["$p","smooth",500]}""" + "\r\n", 1000)
+        val id = nextId.incrementAndGet()
+        val reply = tcp(ip, """{"id":$id,"method":"set_power","params":["$p","smooth",500]}""" + "\r\n", 1000, id)
         return reply?.contains("\"result\":[\"ok\"]") == true
     }
 
@@ -49,16 +55,15 @@ class YeelightProvider : LightProvider {
     override suspend fun pulse(ip: String) = rpc(ip, "start_cf", "[2,1,\"500,2,2700,10,500,2,2700,100\"]")
     override suspend fun reboot(ip: String) = false
 
-    private suspend fun tcp(ip: String, command: String, timeoutMs: Int): String? = withContext(Dispatchers.IO) {
+    private suspend fun tcp(ip: String, command: String, timeoutMs: Int, expectedId: Long? = null): String? = withContext(Dispatchers.IO) {
         if (!Net.isIpv4(ip)) return@withContext null
         runCatching {
             Socket().use { s ->
                 s.connect(InetSocketAddress(ip.trim(), PORT), timeoutMs)
                 s.soTimeout = timeoutMs
                 s.getOutputStream().write(command.toByteArray())
-                val buf = ByteArray(2048)
-                val n = s.getInputStream().read(buf)
-                if (n > 0) String(buf, 0, n) else null
+                val reader = BufferedReader(InputStreamReader(s.getInputStream()))
+                readResponseLine(reader, expectedId)
             }
         }.getOrNull()
     }
@@ -66,6 +71,19 @@ class YeelightProvider : LightProvider {
     companion object {
         const val PORT = 55443
         const val SSDP_PORT = 1982
+
+        /** Reads newline-delimited JSON lines, skipping unsolicited `props` notifications. */
+        internal fun readResponseLine(reader: BufferedReader, expectedId: Long? = null): String? {
+            repeat(16) {
+                val line = reader.readLine()?.trim() ?: return null
+                if (line.isEmpty()) return@repeat
+                val obj = parseObject(line) ?: return@repeat
+                if (obj["method"] != null && obj["result"] == null && obj["error"] == null) return@repeat
+                val id = (obj["id"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
+                if (expectedId == null || id == expectedId) return line
+            }
+            return null
+        }
 
         fun parseGetProp(resp: String, ip: String): SmartLight? {
             val arr = parseObject(resp)?.get("result") as? JsonArray ?: return null

@@ -95,15 +95,18 @@ class AutomationReceiver : BroadcastReceiver() {
                     if (due.isNotEmpty()) {
                         // A cold start has heard no fans yet: listen briefly before fan actions.
                         app.graph.fans.start()
-                        withTimeoutOrNull(25_000) {
-                            for (a in due) {
-                                a.actions.filterIsInstance<io.github.itisnotkeshav.zuri.core.AutomationAction.Fan>()
-                                    .forEach { app.graph.fans.awaitFan(it.id, 2500) }
-                                val problems = hub.execute(a) { deviceId -> notifyCast(context, a, deviceId) }
-                                if (problems.isNotEmpty() && s.notificationsEnabled) notifyProblems(context, a, problems)
+                        try {
+                            withTimeoutOrNull(25_000) {
+                                for (a in due) {
+                                    a.actions.filterIsInstance<io.github.itisnotkeshav.zuri.core.AutomationAction.Fan>()
+                                        .forEach { app.graph.fans.awaitFan(it.id, 2500) }
+                                    val problems = hub.execute(a) { deviceId -> notifyCast(context, a, deviceId) }
+                                    if (problems.isNotEmpty() && s.notificationsEnabled) notifyProblems(context, a, problems)
+                                }
                             }
+                        } finally {
+                            app.graph.fans.stop()
                         }
-                        if (!app.inForeground) app.graph.fans.stop()
                     }
                 }
                 Scheduler.reschedule(context, hub.state.value.settings.automations)
@@ -147,6 +150,13 @@ class AutomationReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as ZuriApp
-        Scheduler.reschedule(context, app.graph.storage.loadSettings().automations)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                Scheduler.reschedule(context, app.graph.storage.loadSettings().automations)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

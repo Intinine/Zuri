@@ -50,10 +50,10 @@ class LifxProvider : LightProvider {
     override suspend fun setSpeed(ip: String, speed: Int) = true
 
     override suspend fun pulse(ip: String): Boolean {
-        Net.udpRequestReply(ip, PORT, setPowerPacket(false, 150), 500)
+        val off = Net.udpRequestReply(ip, PORT, setPowerPacket(false, 150), 500)
         delay(250)
-        Net.udpRequestReply(ip, PORT, setPowerPacket(true, 150), 500)
-        return true
+        val on = Net.udpRequestReply(ip, PORT, setPowerPacket(true, 150), 500)
+        return off != null && on != null
     }
 
     override suspend fun reboot(ip: String) = false
@@ -61,11 +61,12 @@ class LifxProvider : LightProvider {
     companion object {
         const val PORT = 56700
 
-        fun header(type: Int, payloadLen: Int, tagged: Boolean): ByteArray {
+        fun header(type: Int, payloadLen: Int, tagged: Boolean, ackRequired: Boolean = false): ByteArray {
             val b = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN)
             b.putShort(0, (36 + payloadLen).toShort())
             b.putShort(2, (if (tagged) 0x3400 else 0x1400).toShort())
             b.putInt(4, 12345) // source
+            if (ackRequired) b.put(22, 0x02) // ack_required = 1
             b.put(23, 1) // sequence
             b.putShort(32, type.toShort())
             return b.array()
@@ -73,7 +74,7 @@ class LifxProvider : LightProvider {
 
         fun setPowerPacket(on: Boolean, durationMs: Int): ByteArray {
             val b = ByteBuffer.allocate(42).order(ByteOrder.LITTLE_ENDIAN)
-            b.put(header(117, 6, false))
+            b.put(header(117, 6, false, ackRequired = true))
             b.putShort((if (on) 65535 else 0).toShort())
             b.putInt(durationMs)
             return b.array()
@@ -81,7 +82,7 @@ class LifxProvider : LightProvider {
 
         fun setColorPacket(hue: Int, sat: Int, bri: Int, kelvin: Int, durationMs: Int): ByteArray {
             val b = ByteBuffer.allocate(49).order(ByteOrder.LITTLE_ENDIAN)
-            b.put(header(102, 13, false))
+            b.put(header(102, 13, false, ackRequired = true))
             b.put(0) // reserved
             b.putShort(hue.toShort())
             b.putShort(sat.toShort())

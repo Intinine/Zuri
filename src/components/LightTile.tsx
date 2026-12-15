@@ -8,7 +8,7 @@ interface LightTileProps {
   light: LightDto;
   isLightMode: boolean;
   onTogglePower: (ip: string, isOn: boolean) => void;
-  onOpen: () => void;
+  onOpen: (opener?: HTMLElement | null) => void;
 }
 
 export const LightTile: React.FC<LightTileProps> = ({
@@ -36,11 +36,11 @@ export const LightTile: React.FC<LightTileProps> = ({
       role="button"
       tabIndex={0}
       aria-label={`Open ${light.displayName}`}
-      onClick={onOpen}
+      onClick={(e) => onOpen(e.currentTarget)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onOpen();
+          onOpen(e.currentTarget);
         }
       }}
       data-on={light.isOn}

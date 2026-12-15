@@ -1,6 +1,7 @@
 package io.github.itisnotkeshav.zuri.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
@@ -17,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.itisnotkeshav.zuri.core.Rgb
 import io.github.itisnotkeshav.zuri.data.Hub
@@ -122,7 +124,12 @@ fun ZuriRoot(env: Env) {
                         entry.expansion.animateTo(entry.open)
                         if (!entry.open) nav.gone(entry)
                     }
-                    Box(Modifier.fillMaxSize().expandFrom(entry.expansion, entry.origin)) { RouteScreen(entry, state) }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .expandFrom(entry.expansion, entry.origin)
+                            .pointerInput(Unit) { detectTapGestures {} },
+                    ) { RouteScreen(entry, state) }
                 }
             }
             BackHandler(enabled = nav.top != null || nav.section != Section.Devices) {

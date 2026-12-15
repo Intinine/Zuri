@@ -624,7 +624,7 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
 
   .brand,
   .room-name,
-  h3 {
+  h3:not([role="dialog"] h3) {
     font-size: 11px;
     font-weight: 560;
     letter-spacing: 0.08em;
@@ -650,7 +650,7 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
 
   .tile[data-on="true"] .tile-icon {
     background: var(--glow);
-    color: var(--ink);
+    color: var(--glow-ink, var(--ink));
   }
 }
 

@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,7 +120,9 @@ class CastController(private val context: Context, private val mdns: MdnsBrowser
             _ui.update { it.copy(phase = CastPhase.Idle) }
             return
         }
-        context.startService(Intent(context, CastService::class.java).setAction(CastService.ACTION_STOP))
+        if (!CastService.requestStop()) {
+            _ui.update { it.copy(phase = CastPhase.Idle) }
+        }
     }
 
     internal fun onPlaying(d: CastDevice) = _ui.update { it.copy(phase = CastPhase.Casting(d)) }
@@ -142,6 +145,12 @@ class CastService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var stopSignal: CompletableDeferred<Unit>? = null
+    private var sessionSeq = 0L
+
+    override fun onCreate() {
+        super.onCreate()
+        activeInstance = this
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -157,29 +166,48 @@ class CastService : Service() {
                 val code = intent.getIntExtra(EXTRA_CODE, 0)
                 @Suppress("DEPRECATION")
                 val data: Intent? = intent.getParcelableExtra(EXTRA_DATA)
+                // Always enter foreground before any stopSelf() since startForegroundService() launched us.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ServiceCompat.startForeground(
+                        this,
+                        NOTIFICATION_ID,
+                        notification(device?.name ?: "speaker"),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+                    )
+                } else {
+                    startForeground(NOTIFICATION_ID, notification(device?.name ?: "speaker"))
+                }
                 if (device == null || data == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                     cast.onEnded("Couldn't start casting")
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                // Android 14+ requires the foreground service before the projection is fetched.
-                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(device.name), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+                val prev = job
                 stopSignal?.complete(Unit)
-                job?.cancel()
                 val signal = CompletableDeferred<Unit>().also { stopSignal = it }
                 val projection = (getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).getMediaProjection(code, data) ?: run {
                     cast.onEnded("Couldn't start casting")
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                job = scope.launch { run(cast, device, projection, signal) }
+                val seq = ++sessionSeq
+                job = scope.launch {
+                    prev?.cancelAndJoin()
+                    run(cast, device, projection, signal, seq)
+                }
             }
         }
         return START_NOT_STICKY
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
-    private suspend fun run(cast: CastController, device: CastDevice, projection: MediaProjection, stop: CompletableDeferred<Unit>) {
+    private suspend fun run(
+        cast: CastController,
+        device: CastDevice,
+        projection: MediaProjection,
+        stop: CompletableDeferred<Unit>,
+        seq: Long,
+    ) {
         var capture: PlaybackCapture? = null
         var server: StreamServer? = null
         var error: String? = null
@@ -200,8 +228,10 @@ class CastService : Service() {
             server?.close()
             capture?.stop()
             runCatching { projection.stop() }
-            cast.onEnded(error)
-            stopSelf()
+            if (seq == sessionSeq) {
+                cast.onEnded(error)
+                stopSelf()
+            }
         }
     }
 
@@ -219,6 +249,7 @@ class CastService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         stopSignal?.complete(Unit)
         scope.cancel()
         super.onDestroy()
@@ -231,6 +262,13 @@ class CastService : Service() {
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
         private const val NOTIFICATION_ID = 7
+        @Volatile private var activeInstance: CastService? = null
+
+        fun requestStop(): Boolean {
+            val s = activeInstance ?: return false
+            s.stopSignal?.complete(Unit) ?: s.stopSelf()
+            return true
+        }
 
         fun projectionIntent(context: Context): Intent =
             (context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).createScreenCaptureIntent()
