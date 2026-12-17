@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { rgbEqual, rgbToCss, rgbToHex } from "../lib/color";
-import type { Rgb, SettingsDto, SettingsPatch, ThemeMode } from "../types";
+import type { Rgb, SettingsDto, SettingsPatch, ThemeMode, UpdateStateDto } from "../types";
 import { THEMES } from "../lib/theme";
 import { ColorPopover } from "./ColorPopover";
 import { PageHeader } from "./PageHeader";
@@ -12,6 +12,9 @@ interface SettingsPaneProps {
   /** Demo was forced with --demo on the command line, so the switch is fixed on. */
   demoLocked: boolean;
   showBrand?: boolean;
+  updateState: UpdateStateDto | null;
+  onCheckForUpdates: () => void;
+  onInstallUpdate: () => void;
   onUpdateSettings: (patch: SettingsPatch) => void;
   onAddRoom: (name: string) => void;
   onRemoveRoom: (name: string) => void;
@@ -36,6 +39,9 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
   settings,
   demoLocked,
   showBrand = true,
+  updateState,
+  onCheckForUpdates,
+  onInstallUpdate,
   onUpdateSettings,
   onAddRoom,
   onRemoveRoom,
@@ -427,6 +433,116 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
             onChange={(next) => onUpdateSettings({ demoMode: next })}
           />
         </div>
+
+        {/* App & Updates Card */}
+        {(() => {
+          const stage = updateState?.stage ?? "idle";
+          const appName = updateState?.appName ?? "Zuri";
+          const version = updateState?.currentVersion ?? "2.0.0";
+          const hasUpdate =
+            stage === "available" || stage === "downloading" || stage === "installing";
+          const isBusy =
+            stage === "checking" || stage === "downloading" || stage === "installing";
+
+          const statusText = (() => {
+            switch (stage) {
+              case "checking":
+                return "Checking for updates…";
+              case "upToDate":
+                return "You’re on the latest version.";
+              case "available":
+                return updateState?.availableVersion
+                  ? `Version ${updateState.availableVersion} is available.`
+                  : "A new update is available.";
+              case "downloading":
+                return `Downloading update… ${updateState?.progress ?? 0}%`;
+              case "installing":
+                return "Installing update and restarting…";
+              case "error":
+                return updateState?.error ?? "Unable to check for updates.";
+              case "idle":
+              default:
+                return "Checks automatically on launch and every 6 hours.";
+            }
+          })();
+
+          return (
+            <div
+              style={{ "--i": 4 } as React.CSSProperties}
+              className={`animate-rise rounded-card border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-3 ${cardSurface}`}
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {(settings.theme === "Swiss" || settings.theme === "Revu") && (
+                      <span aria-hidden="true" className="brand-mark shrink-0" />
+                    )}
+                    <span
+                      style={{
+                        fontFamily: "var(--font-display, inherit)",
+                        fontWeight: "var(--display-weight, 600)",
+                        letterSpacing: "var(--display-tracking, -0.02em)",
+                      }}
+                      className={`text-[20px] leading-none ${primaryText}`}
+                    >
+                      {appName}
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-wash border-hairline text-ink tabular-nums">
+                      v{version}
+                    </span>
+                  </div>
+                  <p className={`text-[11.5px] mt-1.5 leading-snug ${mutedText}`}>
+                    {statusText}
+                  </p>
+                </div>
+
+                {hasUpdate ? (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={onInstallUpdate}
+                    style={{ backgroundColor: accentCss, color: accentInk }}
+                    className="press h-[30px] px-3.5 rounded-xl text-[12px] font-semibold cursor-pointer hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+                  >
+                    {stage === "downloading"
+                      ? `Updating ${updateState?.progress ?? 0}%`
+                      : stage === "installing"
+                        ? "Installing…"
+                        : "Update"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={onCheckForUpdates}
+                    className="press h-[30px] px-3.5 rounded-xl text-[12px] font-semibold cursor-pointer btn-quiet disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+                  >
+                    {stage === "checking" ? "Checking…" : "Check for updates"}
+                  </button>
+                )}
+              </div>
+
+              {stage === "downloading" && (
+                <div
+                  role="progressbar"
+                  aria-valuenow={updateState?.progress ?? 0}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Update download progress"
+                  className="w-full h-1.5 rounded-full overflow-hidden bg-wash"
+                >
+                  <div
+                    className="h-full rounded-full transition-[width] duration-150"
+                    style={{
+                      width: `${updateState?.progress ?? 0}%`,
+                      backgroundColor: accentCss,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {undoRoom && (

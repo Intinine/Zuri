@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppSnapshot, Automation, FanCommand, SettingsPatch } from "../types";
+import type { AppSnapshot, Automation, FanCommand, SettingsPatch, UpdateStateDto } from "../types";
 
 export const api = {
   getSnapshot: () => invoke<AppSnapshot>("get_snapshot"),
@@ -72,6 +72,11 @@ export const api = {
     invoke<AppSnapshot>("save_automation", { automation }),
   deleteAutomation: (id: string) => invoke<AppSnapshot>("delete_automation", { id }),
   runAutomation: (id: string) => invoke<void>("run_automation", { id }),
+  getUpdateState: () => invoke<UpdateStateDto>("get_update_state"),
+  checkForUpdates: () => invoke<UpdateStateDto>("check_for_updates"),
+  installUpdate: () => invoke<UpdateStateDto>("install_update"),
+  onUpdateState: (cb: (state: UpdateStateDto) => void): Promise<UnlistenFn> =>
+    listen<UpdateStateDto>("zuri://update", (event) => cb(event.payload)),
   onStateChange: (cb: (snapshot: AppSnapshot) => void): Promise<UnlistenFn> =>
     listen<AppSnapshot>("zuri://state", (event) => cb(event.payload)),
 };

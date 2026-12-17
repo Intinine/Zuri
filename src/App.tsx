@@ -15,7 +15,7 @@ import { windowSurfaceColor } from "./lib/color";
 import { isMac } from "./lib/platform";
 import { CAST_GLOW, FAN_GLOW, rootTheme } from "./lib/theme";
 import { api } from "./lib/tauri";
-import type { AppSnapshot, DeviceSelection, NavTab, Rgb, SettingsPatch } from "./types";
+import type { AppSnapshot, DeviceSelection, NavTab, Rgb, SettingsPatch, UpdateStateDto } from "./types";
 
 export const App: React.FC = () => {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
@@ -35,6 +35,7 @@ export const App: React.FC = () => {
   }, []);
   const [lightSettingsOpen, setLightSettingsOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
+  const [updateState, setUpdateState] = useState<UpdateStateDto | null>(null);
   const [systemPrefersLight, setSystemPrefersLight] = useState<boolean>(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-color-scheme: light)").matches
@@ -51,11 +52,19 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
+    let unlistenUpdate: (() => void) | undefined;
     api.getSnapshot().then(setSnapshot).catch(console.error);
+    api.getUpdateState().then(setUpdateState).catch(console.error);
     api
       .onStateChange((next) => setSnapshot(next))
       .then((fn) => {
         unlisten = fn;
+      })
+      .catch(console.error);
+    api
+      .onUpdateState((next) => setUpdateState(next))
+      .then((fn) => {
+        unlistenUpdate = fn;
       })
       .catch(console.error);
 
@@ -67,6 +76,7 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener("resize", syncMax);
       if (unlisten) unlisten();
+      if (unlistenUpdate) unlistenUpdate();
     };
   }, []);
 
@@ -358,6 +368,9 @@ export const App: React.FC = () => {
           settings={settings}
           demoLocked={snapshot.demoLocked}
           showBrand={!twoPane}
+          updateState={updateState}
+          onCheckForUpdates={() => void api.checkForUpdates().then(setUpdateState).catch(console.error)}
+          onInstallUpdate={() => void api.installUpdate().then(setUpdateState).catch(console.error)}
           onUpdateSettings={handleUpdateSettings}
           onAddRoom={(name) => void api.addRoom(name).then(setSnapshot)}
           onRemoveRoom={(name) => void api.removeRoom(name).then(setSnapshot)}

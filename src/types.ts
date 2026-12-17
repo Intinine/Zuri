@@ -189,3 +189,23 @@ export interface Automation {
   days: number;
   actions: AutomationAction[];
 }
+
+export type UpdateStage =
+  | "idle"
+  | "checking"
+  | "upToDate"
+  | "available"
+  | "downloading"
+  | "installing"
+  | "error";
+
+export interface UpdateStateDto {
+  appName: string;
+  currentVersion: string;
+  stage: UpdateStage;
+  availableVersion: string | null;
+  releaseNotes: string | null;
+  progress: number | null;
+  error: string | null;
+  lastCheckedMs: number | null;
+}

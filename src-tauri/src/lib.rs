@@ -4,6 +4,7 @@ mod demo;
 mod dto;
 mod fans;
 mod mcp;
+mod updater;
 
 use crate::dto::{
     AppSnapshot, LightDto, SettingsDto, SettingsPatch, all_icons_dto, all_scenes_dto,
@@ -239,7 +240,7 @@ impl AppState {
     }
 }
 
-struct SharedState(Arc<Mutex<AppState>>);
+pub(crate) struct SharedState(pub(crate) Arc<Mutex<AppState>>);
 
 fn emit_snapshot(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
     let (snapshot, tooltip) = {
@@ -790,6 +791,7 @@ fn show_main_window(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
         let _ = win.unminimize();
         let _ = win.set_focus();
         NativeWindowEffects.window_shown();
+        updater::trigger_check_if_stale(app);
         return;
     }
     // Building a window from inside a tray or menu event handler can deadlock on
@@ -814,6 +816,7 @@ fn show_main_window(app: &AppHandle, state: &Arc<Mutex<AppState>>) {
         let settings = state.lock().expect("app state lock poisoned").settings.clone();
         apply_backdrop(&NativeWindowEffects, &settings, &window);
         let _ = window.set_focus();
+        updater::trigger_check_if_stale(&app);
         // Polling paused while the window was closed; catch up now.
         let mut guard = state.lock().expect("app state lock poisoned");
         if !guard.demo_mode && !guard.lights.is_empty() && !guard.is_refreshing {
@@ -1212,8 +1215,17 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN_ARG]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(SharedState(shared))
         .setup(move |app| {
+            let app_name = app
+                .config()
+                .product_name
+                .clone()
+                .unwrap_or_else(|| "Zuri".to_owned());
+            let app_version = app.package_info().version.to_string();
+            app.manage(updater::UpdaterManager::new(app_name, app_version));
+            updater::spawn_background_checks(app.handle().clone());
             let start_with_os = app.autolaunch().is_enabled().unwrap_or(false);
             state_for_setup
                 .lock()
@@ -1290,6 +1302,9 @@ pub fn run() {
             automations::save_automation,
             automations::delete_automation,
             automations::run_automation,
+            updater::get_update_state,
+            updater::check_for_updates,
+            updater::install_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ZURI")
