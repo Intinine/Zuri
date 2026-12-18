@@ -77,7 +77,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
+          - platform: macos-15-intel
             tauri_args: --target universal-apple-darwin --bundles app,dmg
             bundle_dir: target/universal-apple-darwin/release/bundle
             artifact_name: desktop-macos
@@ -114,7 +114,7 @@ jobs:
         shell: bash
         run: |
           rustup toolchain install stable --profile minimal --component clippy
-          if [ "${{ matrix.platform }}" = "macos-latest" ]; then
+          if [ "${{ runner.os }}" = "macOS" ]; then
             rustup target add aarch64-apple-darwin x86_64-apple-darwin
           fi
 
@@ -133,7 +133,7 @@ jobs:
         run: cargo test --workspace
 
       - name: Check that no OpenGL backend is linked (macOS)
-        if: matrix.platform == 'macos-latest'
+        if: runner.os == 'macOS'
         run: |
           if cargo tree -p zuri-platform -e features -i wgpu-hal 2>/dev/null | grep -Eq 'wgpu-hal feature "(gles|vulkan)"'; then
             echo "wgpu-hal was built with a GL or Vulkan backend" >&2
@@ -195,6 +195,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          chmod +x gradlew
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > release.keystore
             ./gradlew assembleRelease \
