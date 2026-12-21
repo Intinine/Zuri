@@ -48,7 +48,7 @@ impl AudioFormat {
     }
 }
 
-type SampleQueue = Arc<Mutex<VecDeque<i16>>>;
+pub(crate) type SampleQueue = Arc<Mutex<VecDeque<i16>>>;
 
 /// System-audio loopback capture. Dropping it stops the capture thread.
 pub struct Capture {
@@ -163,6 +163,10 @@ impl Capture {
     #[cfg(not(windows))]
     pub fn start() -> Result<Self, String> {
         Err("Casting laptop audio is only supported on Windows".to_owned())
+    }
+
+    pub(crate) fn queue(&self) -> SampleQueue {
+        self.queue.clone()
     }
 }
 
@@ -286,7 +290,7 @@ async fn serve(
 }
 
 /// The laptop's address on the interface that routes to `peer` (no packets are sent).
-async fn local_ip_towards(peer: Ipv4Addr) -> Result<Ipv4Addr, String> {
+pub(crate) async fn local_ip_towards(peer: Ipv4Addr) -> Result<Ipv4Addr, String> {
     let sock = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
         .await
         .map_err(|e| e.to_string())?;

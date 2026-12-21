@@ -1,12 +1,16 @@
 use crate::color::Rgb;
 use crate::model::{LightProtocol, SmartLight};
 use crate::providers::LightProvider;
-use crate::providers::hue::HueProvider;
+use crate::providers::govee::GoveeProvider;
+use crate::providers::hue::{HuePairResult, HueProvider};
+use crate::providers::kasa::KasaProvider;
 use crate::providers::lifx::LifxProvider;
+use crate::providers::shelly::ShellyProvider;
+use crate::providers::tasmota::TasmotaProvider;
 use crate::providers::wiz::WizProvider;
 use crate::providers::wled::WledProvider;
 use crate::providers::yeelight::YeelightProvider;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::task::JoinSet;
@@ -15,6 +19,7 @@ use tokio::task::JoinSet;
 #[derive(Clone)]
 pub struct UniversalLightService {
     providers: HashMap<LightProtocol, Arc<dyn LightProvider>>,
+    hue: Option<Arc<HueProvider>>,
 }
 
 impl Default for UniversalLightService {
@@ -26,6 +31,7 @@ impl Default for UniversalLightService {
 impl UniversalLightService {
     pub fn new() -> Self {
         let mut providers: HashMap<LightProtocol, Arc<dyn LightProvider>> = HashMap::new();
+        let hue = Arc::new(HueProvider::default());
         providers.insert(LightProtocol::WiZ, Arc::new(WizProvider));
         providers.insert(
             LightProtocol::Yeelight,
@@ -33,13 +39,37 @@ impl UniversalLightService {
         );
         providers.insert(LightProtocol::WLED, Arc::new(WledProvider::default()));
         providers.insert(LightProtocol::LIFX, Arc::new(LifxProvider));
-        providers.insert(LightProtocol::PhilipsHue, Arc::new(HueProvider::default()));
-        Self { providers }
+        providers.insert(LightProtocol::PhilipsHue, hue.clone());
+        providers.insert(LightProtocol::Govee, Arc::new(GoveeProvider));
+        providers.insert(LightProtocol::Shelly, Arc::new(ShellyProvider::default()));
+        providers.insert(LightProtocol::Tasmota, Arc::new(TasmotaProvider::default()));
+        providers.insert(LightProtocol::Kasa, Arc::new(KasaProvider));
+        Self {
+            providers,
+            hue: Some(hue),
+        }
     }
 
     /// Constructs a service with custom/mock providers (primarily for unit tests).
     pub fn with_providers(providers: HashMap<LightProtocol, Arc<dyn LightProvider>>) -> Self {
-        Self { providers }
+        Self {
+            providers,
+            hue: None,
+        }
+    }
+
+    pub fn set_hue_keys(&self, keys: &BTreeMap<String, String>) {
+        if let Some(hue) = &self.hue {
+            hue.set_keys(keys);
+        }
+    }
+
+    pub async fn pair_hue_bridge(&self, ip: &str) -> Result<HuePairResult, String> {
+        let hue = self
+            .hue
+            .as_ref()
+            .ok_or_else(|| "Philips Hue provider is unavailable.".to_owned())?;
+        hue.pair_bridge(ip).await
     }
 
     pub fn provider(&self, protocol: LightProtocol) -> Option<&Arc<dyn LightProvider>> {

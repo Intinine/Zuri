@@ -338,12 +338,16 @@ export const App: React.FC = () => {
           isScanning={isScanning || cast.isSearching}
           isRefreshing={isRefreshing}
           statusMessage={statusMessage}
+          unpairedHueBridges={lights.filter(
+            (l) => l.protocol === "Hue" && !l.ipAddress.includes("#")
+          )}
           onScanNetwork={() => {
             void api.castSearch().then(setSnapshot);
             void api.scanNetwork().then(setSnapshot);
           }}
           onRefreshAll={() => void api.refreshAll().then(setSnapshot)}
           onAddByIp={(ip) => void api.addLightByIp(ip).then(setSnapshot)}
+          onPairHueBridge={(ip) => void api.pairHueBridge(ip).then(setSnapshot)}
         />
       )}
     </div>

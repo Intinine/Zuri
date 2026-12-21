@@ -1,12 +1,13 @@
 //! Casts the laptop's system audio to Google Cast speakers (Google Home, Nest Audio,
 //! Cast groups, Chromecast-enabled TVs/boxes) on the local network.
 
+mod airplay;
 mod discovery;
 mod protocol;
 mod session;
 mod stream;
 
-pub use discovery::{CastDevice, CastKind};
+pub use discovery::{CastDevice, CastKind, CastProtocol};
 
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -151,13 +152,24 @@ async fn cast(
     let capture = tokio::task::spawn_blocking(stream::Capture::start)
         .await
         .map_err(|e| e.to_string())??;
-    let server = stream::StreamServer::start(&capture, device.ip).await?;
     let playing = device.clone();
-    let result = session::run(&device, &server.url, stop, || {
-        let _ = events.send(CastEvent::Casting(playing));
-    })
-    .await;
-    drop(server);
+    let result = match device.protocol {
+        CastProtocol::GoogleCast => {
+            let server = stream::StreamServer::start(&capture, device.ip).await?;
+            let res = session::run(&device, &server.url, stop, || {
+                let _ = events.send(CastEvent::Casting(playing));
+            })
+            .await;
+            drop(server);
+            res
+        }
+        CastProtocol::AirPlay => {
+            airplay::run(&device, &capture, stop, || {
+                let _ = events.send(CastEvent::Casting(playing));
+            })
+            .await
+        }
+    };
     drop(capture);
     result
 }

@@ -630,6 +630,21 @@ fn add_light_by_ip(ip: String, state: State<'_, SharedState>) -> AppSnapshot {
 }
 
 #[tauri::command]
+fn pair_hue_bridge(ip: String, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let trimmed = ip.trim().to_owned();
+    if !trimmed.is_empty() {
+        if guard.demo_mode {
+            guard.status_message = Some("Demo mode: pairing is disabled.".to_owned());
+        } else {
+            guard.engine.send(Command::PairHueBridge(trimmed.clone()));
+            guard.status_message = Some(format!("Pairing with Hue Bridge at {trimmed}..."));
+        }
+    }
+    guard.snapshot()
+}
+
+#[tauri::command]
 fn update_settings(
     patch: SettingsPatch,
     window: WebviewWindow,
@@ -1076,6 +1091,54 @@ fn spawn_event_bridge(
                                     Some(format!("No supported light responded at {ip}"));
                             }
                         }
+                        Event::HueBridgePaired {
+                            bridge_ip,
+                            bridge_mac,
+                            app_key,
+                            lights,
+                        } => {
+                            let key_id = if !bridge_mac.trim().is_empty() {
+                                SmartLight::normalized_mac(&bridge_mac)
+                            } else {
+                                bridge_ip.to_ascii_lowercase()
+                            };
+                            guard.settings.hue_keys.insert(key_id, app_key);
+                            guard.save_settings();
+
+                            let count = lights.len();
+                            guard.lights.retain(|l| {
+                                !(l.protocol == zuri_core::LightProtocol::PhilipsHue
+                                    && l.ip_address == bridge_ip)
+                            });
+                            for fresh in lights {
+                                if let Some(existing) = guard.lights.iter_mut().find(|l| {
+                                    l.same_mac(&fresh.mac_address)
+                                        || l.ip_address == fresh.ip_address
+                                }) {
+                                    existing.apply_probe_update(&fresh);
+                                } else {
+                                    guard.lights.push(fresh);
+                                }
+                            }
+                            if guard.selected_ip.as_deref() == Some(bridge_ip.as_str()) {
+                                guard.selected_ip =
+                                    guard.lights.first().map(|l| l.ip_address.clone());
+                            }
+                            guard.save_devices();
+                            guard.status_message = Some(format!(
+                                "Paired Hue Bridge ({bridge_ip}) · found {count} light(s)"
+                            ));
+                            if guard.settings.notifications_enabled {
+                                notification = Some((
+                                    "Hue Bridge Paired".to_owned(),
+                                    format!("Connected to {bridge_ip} with {count} light(s)."),
+                                ));
+                            }
+                        }
+                        Event::HuePairingFailed { bridge_ip, message } => {
+                            guard.status_message =
+                                Some(format!("Hue Bridge ({bridge_ip}): {message}"));
+                        }
                         Event::Error(msg) => {
                             guard.is_scanning = false;
                             guard.status_message = Some(msg);
@@ -1286,6 +1349,7 @@ pub fn run() {
             scan_network,
             refresh_all,
             add_light_by_ip,
+            pair_hue_bridge,
             update_settings,
             add_room,
             remove_room,

@@ -51,6 +51,7 @@ export const api = {
   scanNetwork: () => invoke<AppSnapshot>("scan_network"),
   refreshAll: () => invoke<AppSnapshot>("refresh_all"),
   addLightByIp: (ip: string) => invoke<AppSnapshot>("add_light_by_ip", { ip }),
+  pairHueBridge: (ip: string) => invoke<AppSnapshot>("pair_hue_bridge", { ip }),
   updateSettings: (patch: SettingsPatch) =>
     invoke<AppSnapshot>("update_settings", { patch }),
   addRoom: (name: string) => invoke<AppSnapshot>("add_room", { name }),

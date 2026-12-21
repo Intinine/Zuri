@@ -13,6 +13,10 @@ pub enum LightProtocol {
     LIFX = 2,
     WLED = 3,
     PhilipsHue = 4,
+    Govee = 5,
+    Shelly = 6,
+    Tasmota = 7,
+    Kasa = 8,
 }
 
 impl LightProtocol {
@@ -22,6 +26,10 @@ impl LightProtocol {
         Self::WLED,
         Self::LIFX,
         Self::PhilipsHue,
+        Self::Govee,
+        Self::Shelly,
+        Self::Tasmota,
+        Self::Kasa,
     ];
 
     pub const fn display_name(self) -> &'static str {
@@ -31,6 +39,10 @@ impl LightProtocol {
             Self::LIFX => "LIFX",
             Self::WLED => "WLED",
             Self::PhilipsHue => "Hue",
+            Self::Govee => "Govee",
+            Self::Shelly => "Shelly",
+            Self::Tasmota => "Tasmota",
+            Self::Kasa => "Kasa",
         }
     }
 
@@ -41,6 +53,10 @@ impl LightProtocol {
             Self::LIFX => "LIFX",
             Self::WLED => "WLED Lightstrip",
             Self::PhilipsHue => "Philips Hue",
+            Self::Govee => "Govee LAN",
+            Self::Shelly => "Shelly",
+            Self::Tasmota => "Tasmota",
+            Self::Kasa => "TP-Link Kasa",
         }
     }
 
@@ -51,6 +67,10 @@ impl LightProtocol {
             Self::LIFX => Rgb::new(0, 188, 212),
             Self::WLED => Rgb::new(255, 152, 0),
             Self::PhilipsHue => Rgb::new(33, 150, 243),
+            Self::Govee => Rgb::new(0, 176, 255),
+            Self::Shelly => Rgb::new(66, 165, 245),
+            Self::Tasmota => Rgb::new(102, 187, 106),
+            Self::Kasa => Rgb::new(77, 208, 225),
         }
     }
 
@@ -61,6 +81,10 @@ impl LightProtocol {
             2 => Some(Self::LIFX),
             3 => Some(Self::WLED),
             4 => Some(Self::PhilipsHue),
+            5 => Some(Self::Govee),
+            6 => Some(Self::Shelly),
+            7 => Some(Self::Tasmota),
+            8 => Some(Self::Kasa),
             _ => None,
         }
     }
@@ -72,6 +96,10 @@ impl LightProtocol {
             "lifx" => Some(Self::LIFX),
             "wled" => Some(Self::WLED),
             "hue" | "philipshue" | "philips_hue" => Some(Self::PhilipsHue),
+            "govee" => Some(Self::Govee),
+            "shelly" => Some(Self::Shelly),
+            "tasmota" => Some(Self::Tasmota),
+            "kasa" | "tplink" => Some(Self::Kasa),
             _ => None,
         }
     }

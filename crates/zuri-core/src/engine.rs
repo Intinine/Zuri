@@ -30,6 +30,7 @@ pub enum Command {
     ScanNetwork,
     RefreshAll(Vec<DeviceTarget>),
     AddLightByIp(String),
+    PairHueBridge(String),
     SetPower {
         target: DeviceTarget,
         is_on: bool,
@@ -82,6 +83,16 @@ pub enum Event {
     DeviceProbed {
         ip: String,
         result: Option<SmartLight>,
+    },
+    HueBridgePaired {
+        bridge_ip: String,
+        bridge_mac: String,
+        app_key: String,
+        lights: Vec<SmartLight>,
+    },
+    HuePairingFailed {
+        bridge_ip: String,
+        message: String,
     },
     PowerResult {
         ip: String,
@@ -199,6 +210,7 @@ async fn run_worker(
             Command::Initialize => {
                 let settings = storage.load_settings().await;
                 let saved_devices = storage.load_devices().await;
+                service.set_hue_keys(&settings.hue_keys);
                 emit(
                     &event_tx,
                     &waker,
@@ -298,6 +310,31 @@ async fn run_worker(
                 tokio::spawn(async move {
                     let result = service.probe_device(&ip, None, true).await;
                     emit(&event_tx, &waker, Event::DeviceProbed { ip, result });
+                });
+            }
+            Command::PairHueBridge(raw_ip) => {
+                let bridge_ip = raw_ip.trim().to_owned();
+                let service = service.clone();
+                let event_tx = event_tx.clone();
+                let waker = waker.clone();
+                tokio::spawn(async move {
+                    match service.pair_hue_bridge(&bridge_ip).await {
+                        Ok(res) => emit(
+                            &event_tx,
+                            &waker,
+                            Event::HueBridgePaired {
+                                bridge_ip: res.bridge_ip,
+                                bridge_mac: res.bridge_mac,
+                                app_key: res.app_key,
+                                lights: res.lights,
+                            },
+                        ),
+                        Err(message) => emit(
+                            &event_tx,
+                            &waker,
+                            Event::HuePairingFailed { bridge_ip, message },
+                        ),
+                    }
                 });
             }
             Command::SetPower { target, is_on } => {

@@ -1,8 +1,9 @@
-use super::{BoxFuture, LightProvider};
+use super::{BoxFuture, LightProvider, browse_mdns_ipv4};
 use crate::color::{Rgb, kelvin_to_rgb};
 use crate::model::{LightMode, LightProtocol, SmartLight};
 use serde_json::{Value, json};
 use std::time::Duration;
+use tokio::task::JoinSet;
 
 #[derive(Debug, Clone)]
 pub struct WledProvider {
@@ -38,9 +39,25 @@ impl LightProvider for WledProvider {
         "WLED Lightstrip"
     }
 
-    fn discover(&self, _timeout: Duration) -> BoxFuture<'_, Vec<SmartLight>> {
-        // WLED devices are added directly by IP or probed via UniversalLightService.
-        Box::pin(async { Vec::new() })
+    fn discover(&self, timeout: Duration) -> BoxFuture<'_, Vec<SmartLight>> {
+        // Local mDNS only: WLED controllers advertise `_wled._tcp.local.`.
+        Box::pin(async move {
+            let ips = tokio::task::spawn_blocking(move || browse_mdns_ipv4("_wled._tcp.local.", timeout))
+                .await
+                .unwrap_or_default();
+            let mut set = JoinSet::new();
+            for ip in ips {
+                let provider = self.clone();
+                set.spawn(async move { provider.query_device(&ip.to_string()).await });
+            }
+            let mut devices = Vec::new();
+            while let Some(joined) = set.join_next().await {
+                if let Ok(Some(device)) = joined {
+                    devices.push(device);
+                }
+            }
+            devices
+        })
     }
 
     fn query_device<'a>(&'a self, ip: &'a str) -> BoxFuture<'a, Option<SmartLight>> {

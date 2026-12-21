@@ -146,6 +146,9 @@ pub struct AppSettings {
     /// Show devices on the left and open controls, automations, or settings on the right.
     #[serde(alias = "two_pane_layout")]
     pub two_pane_layout: bool,
+    /// Persisted Philips Hue Bridge CLIP API application keys, keyed by normalized bridge MAC or IP.
+    #[serde(alias = "hue_keys")]
+    pub hue_keys: BTreeMap<String, String>,
 }
 
 impl Default for AppSettings {
@@ -175,6 +178,7 @@ impl Default for AppSettings {
             automations: Vec::new(),
             device_meta: BTreeMap::new(),
             two_pane_layout: false,
+            hue_keys: BTreeMap::new(),
         }
     }
 }

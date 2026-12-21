@@ -1,22 +1,27 @@
 import React, { useState } from "react";
+import type { LightDto } from "../types";
 import { Icon } from "./Icons";
 
 interface DiscoverPaneProps {
   isScanning: boolean;
   isRefreshing: boolean;
   statusMessage: string | null;
+  unpairedHueBridges: LightDto[];
   onScanNetwork: () => void;
   onRefreshAll: () => void;
   onAddByIp: (ip: string) => void;
+  onPairHueBridge: (ip: string) => void;
 }
 
 export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
   isScanning,
   isRefreshing,
   statusMessage,
+  unpairedHueBridges,
   onScanNetwork,
   onRefreshAll,
   onAddByIp,
+  onPairHueBridge,
 }) => {
   const [ipInput, setIpInput] = useState("");
 
@@ -49,7 +54,8 @@ export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
         <div className={`animate-rise rounded-card border px-[var(--space-card-x)] py-[var(--space-card-y)] ${cardSurface}`}>
           <h3 className={`text-[16px] font-semibold ${primaryText}`}>Network Discovery</h3>
           <p className={`text-[12.5px] mt-1.5 mb-4 ${mutedText}`}>
-            Looks for WiZ, Yeelight, LIFX, WLED and Philips Hue lights, and Cast speakers and TVs.
+            Looks for WiZ, Yeelight, LIFX, WLED, Philips Hue, Govee, Shelly, Tasmota and Kasa
+            lights, and Cast and AirPlay speakers and TVs.
           </p>
           <div className="flex items-center gap-2.5">
             <button
@@ -103,6 +109,46 @@ export const DiscoverPane: React.FC<DiscoverPaneProps> = ({
             </button>
           </form>
         </div>
+
+        {unpairedHueBridges.length > 0 && (
+          <div
+            style={{ "--i": 2 } as React.CSSProperties}
+            className={`animate-rise rounded-card border px-[var(--space-card-x)] py-[var(--space-card-y)] flex flex-col gap-3 ${cardSurface}`}
+          >
+            <div>
+              <h3 className={`text-[16px] font-semibold ${primaryText}`}>
+                Pair Philips Hue Bridge
+              </h3>
+              <p className={`text-[12px] mt-1 ${mutedText}`}>
+                Press the physical link button on the bridge, then click Pair to import its lights
+                over CLIP v2.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              {unpairedHueBridges.map((bridge) => (
+                <div
+                  key={bridge.ipAddress}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-ink/5 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className={`text-[13px] font-medium truncate ${primaryText}`}>
+                      {bridge.displayName}
+                    </div>
+                    <div className={`font-mono text-[11px] ${mutedText}`}>{bridge.ipAddress}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onPairHueBridge(bridge.ipAddress)}
+                    style={{ backgroundColor: accentCss, color: accentInk }}
+                    className="press h-[30px] px-3.5 rounded-xl text-[12px] font-semibold hover:opacity-90 cursor-pointer shrink-0"
+                  >
+                    Pair
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {statusMessage && (
           <div className={`animate-pop rounded-card border px-[var(--space-card-x)] py-3.5 ${cardSurface}`}>

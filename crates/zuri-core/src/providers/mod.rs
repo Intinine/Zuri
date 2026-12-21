@@ -1,5 +1,9 @@
+pub mod govee;
 pub mod hue;
+pub mod kasa;
 pub mod lifx;
+pub mod shelly;
+pub mod tasmota;
 pub mod wiz;
 pub mod wled;
 pub mod yeelight;
@@ -78,4 +82,30 @@ pub async fn udp_request_reply(
         .ok()?;
     buf.truncate(len);
     Some(buf)
+}
+
+/// Browses a local mDNS service type (e.g. `"_wled._tcp.local."`) and returns unique IPv4 addresses.
+pub(crate) fn browse_mdns_ipv4(service_type: &str, timeout: Duration) -> Vec<Ipv4Addr> {
+    let Ok(daemon) = mdns_sd::ServiceDaemon::new() else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    if let Ok(rx) = daemon.browse(service_type) {
+        let deadline = std::time::Instant::now() + timeout;
+        while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+            match rx.recv_timeout(left) {
+                Ok(mdns_sd::ServiceEvent::ServiceResolved(svc)) => {
+                    for ip in svc.get_addresses_v4() {
+                        if !found.contains(&ip) {
+                            found.push(ip);
+                        }
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+    }
+    let _ = daemon.shutdown();
+    found
 }
