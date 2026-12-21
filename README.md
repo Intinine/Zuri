@@ -10,9 +10,9 @@
 |---|---|
 | [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend showing one panel at a time (the device list, an opened device, Automations or Settings) in four themes: Glass (translucent Acrylic), Swiss, Revu and Poster. Room-grouped device tiles whose icon toggles and whose body opens the device, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
 | [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray (closing frees the webview, so ZURI idles at a few tens of MB), start at sign-in, the automation scheduler, the refresh loop (paused while in the tray), and live Acrylic backdrop updates. |
-| [`crates/zuri-core`](crates/zuri-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
+| [`crates/zuri-core`](crates/zuri-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`, `Govee`, `Shelly`, `Tasmota`, `Kasa`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
 | [`crates/zuri-platform`](crates/zuri-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |
-| [`crates/zuri-cast`](crates/zuri-cast/Cargo.toml) | Casts the laptop's system audio (WASAPI loopback, never the microphone) to Google Cast speakers: mDNS discovery, Cast v2 over TLS, and a per-session stream server only the chosen speaker can reach. |
+| [`crates/zuri-cast`](crates/zuri-cast/Cargo.toml) | Casts the laptop's system audio (WASAPI loopback, never the microphone) to Google Cast and AirPlay 1 (RAOP) speakers: mDNS discovery, Cast v2 over TLS with a per-session stream server, and unencrypted RAOP RTSP/RTP (`L16/44100/2`). |
 | [`crates/zuri-atomberg`](crates/zuri-atomberg/Cargo.toml) | Local control of Atomberg smart fans: listens for their LAN beacons and state packets, and sends commands only to fans it has heard. |
 | [`src-tauri/src/mcp.rs`](src-tauri/src/mcp.rs) | `zuri --mcp`: a Model Context Protocol server so AI agents can control the same devices. |
 
@@ -23,12 +23,17 @@
 1. **WiZ Connected** — Local UDP (`38899`) discovery & JSON-RPC (`getPilot`, `getSystemConfig`, `setPilot`, 33 factory scenes, `pulse`, `reboot`).
 2. **Yeelight / Xiaomi** — SSDP multicast (`239.255.255.250:1982`) + TCP JSON-RPC (`55443`).
 3. **LIFX** — Local binary UDP protocol (`56700`) with HSBK color control.
-4. **WLED** — Local HTTP JSON API (`/json`, `/json/state`).
-5. **Philips Hue** — Local bridge discovery via mDNS (`_hue._tcp`) + `/api/config` — no cloud lookup.
+4. **WLED** — mDNS discovery (`_wled._tcp.local.`) + local HTTP JSON API (`/json`, `/json/state`).
+5. **Philips Hue** — Local bridge discovery via mDNS (`_hue._tcp.local.`), link-button pairing (`POST /api`), and CLIP v2 per-light control (`https://<bridge>/clip/v2/resource/light`) — power, brightness, color temperature (`mirek`), CIE `xy` color, and breathe alert.
+6. **Govee LAN** — UDP multicast discovery (`239.255.255.250:4001`, listening on `4002`) + unicast JSON control & status (`4003`) for power, brightness, Kelvin, and RGB.
+7. **Shelly (Gen1 & Gen2/Gen3)** — mDNS discovery (`_shelly._tcp.local.`) with automatic Gen2+ JSON-RPC (`/rpc/Light.Set`, `RGB.Set`, `Switch.Set`, `Shelly.Reboot`) and Gen1 HTTP (`/light/0`, `/color/0`, `/relay/0`, `/reboot`).
+8. **Tasmota** — Local HTTP JSON API (`/cm?cmnd=Status%200`, `Power`, `Dimmer`, `CT`, `Color`, `Power BLINK`, `Restart 1`), added by IP or probe.
+9. **TP-Link Kasa** — Legacy local XOR-autokey protocol (`UDP/TCP 9999`) for both smart bulbs (`on_off`, `brightness`, `color_temp`, `hue`/`saturation`) and smart plugs/switches (`relay_state`).
 
 ## Other devices
 
 - **Google Home, Nest Audio, Cast groups and Cast-enabled TVs** — cast everything the laptop plays, from the device list or the tray icon. TVs (anything with a screen) are told apart from speakers by the Cast capability flags, not by name.
+- **AirPlay 1 (RAOP) speakers and receivers** — mDNS discovery (`_raop._tcp.local.`) and RTSP/RTP streaming (`L16/44100/2`) for unencrypted receivers (`et=0`, e.g. Shairport Sync). Receivers requiring encrypted RSA-AES (`et=1`) or AirPlay 2 transient pairing are not yet supported.
 - **Atomberg fans** — power, speed 1–6, sleep, timer, and the light (brightness and colour mode on models that have them), from the device list. Fans announce themselves on UDP `5625`; commands go to the fan on UDP `5600`. No Atomberg account or key is needed, but the fan must already be set up on your Wi‑Fi with the Atomberg app.
 
 ---
