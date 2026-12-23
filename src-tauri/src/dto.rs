@@ -1,8 +1,8 @@
 use zuri_atomberg::{Fan, FanState};
 use zuri_cast::{CastDevice, CastKind};
 use zuri_core::{
-    ALL_SCENES, AppSettings, Automation, DeviceMeta, LightIconKind, LightMode, Rgb, SmartLight,
-    Theme, ThemeMode,
+    ALL_SCENES, AppSettings, Automation, DeviceMeta, LightIconKind, LightMode,
+    MatterDiscoveredDevice, Rgb, SmartLight, Theme, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
 use std::net::Ipv4Addr;
@@ -105,6 +105,8 @@ pub struct SettingsDto {
     pub start_with_os: bool,
     pub automations: Vec<Automation>,
     pub two_pane_layout: bool,
+    pub mcp_enabled: bool,
+    pub device_order: Vec<String>,
 }
 
 impl From<&AppSettings> for SettingsDto {
@@ -123,6 +125,8 @@ impl From<&AppSettings> for SettingsDto {
             start_with_os: false,
             automations: s.automations.clone(),
             two_pane_layout: s.two_pane_layout,
+            mcp_enabled: s.mcp_enabled,
+            device_order: s.device_order.clone(),
         }
     }
 }
@@ -140,6 +144,7 @@ pub struct SettingsPatch {
     pub minimize_to_tray: Option<bool>,
     pub start_with_os: Option<bool>,
     pub two_pane_layout: Option<bool>,
+    pub mcp_enabled: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -176,6 +181,7 @@ pub struct AppSnapshot {
     pub icon_kinds: Vec<IconMetaDto>,
     pub cast: CastDto,
     pub fans: FansDto,
+    pub matter_discovered: Vec<MatterDiscoveredDevice>,
 }
 
 #[derive(Clone, Debug, Serialize)]

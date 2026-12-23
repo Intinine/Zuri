@@ -33,7 +33,10 @@ export type IconName =
   | "moon"
   | "timer"
   | "tv"
-  | "speakers";
+  | "speakers"
+  | "home"
+  | "edit"
+  | "grip";
 
 interface IconProps {
   name: IconName | string;
@@ -322,6 +325,32 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
       return (
         <svg {...common}>
           <rect width="12" height="12" x="6" y="6" rx="2.5" />
+        </svg>
+      );
+    case "home":
+      return (
+        <svg {...common}>
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+          <path d="M9.5 21v-6h5v6" />
+        </svg>
+      );
+    case "edit":
+      return (
+        <svg {...common}>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      );
+    case "grip":
+      return (
+        <svg {...common}>
+          <circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none" />
         </svg>
       );
     case "Bulb":

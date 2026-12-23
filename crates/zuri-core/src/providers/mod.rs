@@ -2,6 +2,7 @@ pub mod govee;
 pub mod hue;
 pub mod kasa;
 pub mod lifx;
+pub mod matter;
 pub mod shelly;
 pub mod tasmota;
 pub mod wiz;

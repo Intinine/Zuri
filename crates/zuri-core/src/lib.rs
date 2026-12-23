@@ -19,6 +19,7 @@ pub use icons::{LightIconKind, LightIconMeta};
 pub use model::{LightMode, LightProtocol, LightState, SavedDeviceRecord, SmartLight};
 pub use providers::LightProvider;
 pub use providers::hue::HuePairResult;
+pub use providers::matter::MatterDiscoveredDevice;
 pub use scenes::{ALL_SCENES, SceneCategory, WizScene};
 pub use service::UniversalLightService;
 pub use settings::{AppSettings, DeviceMeta, StudioBackground, Theme, ThemeMode};

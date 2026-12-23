@@ -17,6 +17,7 @@ pub enum LightProtocol {
     Shelly = 6,
     Tasmota = 7,
     Kasa = 8,
+    Matter = 9,
 }
 
 impl LightProtocol {
@@ -30,6 +31,7 @@ impl LightProtocol {
         Self::Shelly,
         Self::Tasmota,
         Self::Kasa,
+        Self::Matter,
     ];
 
     pub const fn display_name(self) -> &'static str {
@@ -43,6 +45,7 @@ impl LightProtocol {
             Self::Shelly => "Shelly",
             Self::Tasmota => "Tasmota",
             Self::Kasa => "Kasa",
+            Self::Matter => "Matter",
         }
     }
 
@@ -57,6 +60,7 @@ impl LightProtocol {
             Self::Shelly => "Shelly",
             Self::Tasmota => "Tasmota",
             Self::Kasa => "TP-Link Kasa",
+            Self::Matter => "Matter",
         }
     }
 
@@ -71,6 +75,7 @@ impl LightProtocol {
             Self::Shelly => Rgb::new(66, 165, 245),
             Self::Tasmota => Rgb::new(102, 187, 106),
             Self::Kasa => Rgb::new(77, 208, 225),
+            Self::Matter => Rgb::new(156, 39, 176),
         }
     }
 
@@ -85,6 +90,7 @@ impl LightProtocol {
             6 => Some(Self::Shelly),
             7 => Some(Self::Tasmota),
             8 => Some(Self::Kasa),
+            9 => Some(Self::Matter),
             _ => None,
         }
     }
@@ -100,6 +106,7 @@ impl LightProtocol {
             "shelly" => Some(Self::Shelly),
             "tasmota" => Some(Self::Tasmota),
             "kasa" | "tplink" => Some(Self::Kasa),
+            "matter" => Some(Self::Matter),
             _ => None,
         }
     }

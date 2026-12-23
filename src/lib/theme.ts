@@ -2,11 +2,11 @@ import type { CSSProperties } from "react";
 import type { NavTab, Rgb, SettingsDto, Theme } from "../types";
 import { clamp, contrastInk, hexToRgb, isLightTheme, relativeLuminance, rgbToCss, rgbToHex } from "./color";
 
-export const THEMES: { id: Theme; blurb: string }[] = [
-  { id: "Glass", blurb: "Blurred glass in your accent colour" },
-  { id: "Swiss", blurb: "Grid, grotesk and a glow from your lights" },
-  { id: "Revu", blurb: "Paper sheets and serif figures" },
-  { id: "Poster", blurb: "Loud colour, huge type" },
+export const THEMES: { id: Theme; label: string; blurb: string }[] = [
+  { id: "Glass", label: "Default", blurb: "Acrylic with your accent colour" },
+  { id: "Swiss", label: "Swiss", blurb: "Grid, grotesk and a glow from your lights" },
+  { id: "Revu", label: "Revu", blurb: "Paper sheets and serif figures" },
+  { id: "Poster", label: "Poster", blurb: "Loud colour, huge type" },
 ];
 
 const INK = "#0B0B0B";

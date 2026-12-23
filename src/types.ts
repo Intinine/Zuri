@@ -57,6 +57,10 @@ export interface SettingsDto {
   automations: Automation[];
   /** Show devices on the left and open controls, automations, and settings on the right. */
   twoPaneLayout: boolean;
+  /** Allow AI agents to call tools via `zuri --mcp`. */
+  mcpEnabled: boolean;
+  /** Persisted custom device ordering keys (`light:<ip>`, `fan:<id>`, `cast:<id>`). */
+  deviceOrder: string[];
 }
 
 export interface SettingsPatch {
@@ -70,6 +74,7 @@ export interface SettingsPatch {
   minimizeToTray?: boolean;
   startWithOs?: boolean;
   twoPaneLayout?: boolean;
+  mcpEnabled?: boolean;
 }
 
 export interface SceneDto {
@@ -86,6 +91,13 @@ export interface IconMetaDto {
   category: string;
 }
 
+export interface MatterDiscoveredDto {
+  instanceName: string;
+  displayName: string;
+  ip: string;
+  commissionable: boolean;
+}
+
 export interface AppSnapshot {
   lights: LightDto[];
   settings: SettingsDto;
@@ -99,6 +111,7 @@ export interface AppSnapshot {
   iconKinds: IconMetaDto[];
   cast: CastDto;
   fans: FansDto;
+  matterDiscovered: MatterDiscoveredDto[];
 }
 
 export type CastKind = "speaker" | "tv" | "group";

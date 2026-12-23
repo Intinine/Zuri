@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "2.3.0.0",
+    [string]$Version = "2.3.1.0",
     [string]$Publisher = "CN=Zuri",
     [string]$PfxPath = "",
     [string]$PfxPassword = ""

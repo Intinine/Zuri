@@ -52,6 +52,8 @@ struct AppState {
     start_with_os: bool,
     /// Wakes the automation scheduler when automations change.
     automations_changed: std::sync::mpsc::Sender<()>,
+    /// Nearby Matter devices found over mDNS during discovery.
+    matter_discovered: Vec<zuri_core::MatterDiscoveredDevice>,
 }
 
 impl AppState {
@@ -72,6 +74,7 @@ impl AppState {
             icon_kinds: all_icons_dto(),
             cast: self.cast.dto(&self.settings.device_meta),
             fans: fans::dto(&self.fans, &self.settings.device_meta),
+            matter_discovered: self.matter_discovered.clone(),
         }
     }
 
@@ -110,7 +113,7 @@ impl AppState {
     fn save_settings(&self) {
         if !self.demo_mode {
             self.engine
-                .send(Command::SaveSettings(self.settings.clone()));
+                .send(Command::SaveSettings(Box::new(self.settings.clone())));
         }
     }
 
@@ -645,6 +648,28 @@ fn pair_hue_bridge(ip: String, state: State<'_, SharedState>) -> AppSnapshot {
 }
 
 #[tauri::command]
+fn pair_matter_device(
+    setup_code: String,
+    label: Option<String>,
+    state: State<'_, SharedState>,
+) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let trimmed = setup_code.trim().to_owned();
+    if !trimmed.is_empty() {
+        if guard.demo_mode {
+            guard.status_message = Some("Demo mode: pairing is disabled.".to_owned());
+        } else {
+            guard.engine.send(Command::PairMatterDevice {
+                setup_code: trimmed,
+                label,
+            });
+            guard.status_message = Some("Commissioning Matter device...".to_owned());
+        }
+    }
+    guard.snapshot()
+}
+
+#[tauri::command]
 fn update_settings(
     patch: SettingsPatch,
     window: WebviewWindow,
@@ -685,6 +710,9 @@ fn update_settings(
     if let Some(two_pane) = patch.two_pane_layout {
         guard.settings.two_pane_layout = two_pane;
     }
+    if let Some(mcp_enabled) = patch.mcp_enabled {
+        guard.settings.mcp_enabled = mcp_enabled;
+    }
     if let Some(on) = patch.start_with_os {
         let launcher = app.autolaunch();
         let result = if on {
@@ -724,30 +752,222 @@ fn add_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
 #[tauri::command]
 fn remove_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
     let mut guard = state.0.lock().expect("app state lock poisoned");
-    if guard.settings.rooms.len() > 1 {
-        let removed = name.trim();
+    let removed = name.trim().to_owned();
+    let is_default_removed = removed.eq_ignore_ascii_case("Default");
+    guard
+        .settings
+        .rooms
+        .retain(|r| !r.eq_ignore_ascii_case(&removed));
+
+    let mut lights_changed = false;
+    let mut moved_count = 0usize;
+    for light in &mut guard.lights {
+        let light_room = light.room.trim();
+        let matches = if is_default_removed {
+            light_room.is_empty() || light_room.eq_ignore_ascii_case("Default")
+        } else {
+            light_room.eq_ignore_ascii_case(&removed)
+        };
+        if matches {
+            light.room = String::new();
+            lights_changed = true;
+            moved_count += 1;
+        }
+    }
+    for meta in guard.settings.device_meta.values_mut() {
+        let meta_room = meta.room.trim();
+        let matches = if is_default_removed {
+            meta_room.is_empty() || meta_room.eq_ignore_ascii_case("Default")
+        } else {
+            meta_room.eq_ignore_ascii_case(&removed)
+        };
+        if matches {
+            meta.room = String::new();
+            moved_count += 1;
+        }
+    }
+
+    if moved_count > 0
+        && !is_default_removed
+        && !guard
+            .settings
+            .rooms
+            .iter()
+            .any(|r| r.eq_ignore_ascii_case("Default"))
+    {
+        guard.settings.rooms.push("Default".to_owned());
+    }
+
+    if lights_changed {
+        guard.save_devices();
+    }
+    guard.save_settings();
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn rename_room(old_name: String, new_name: String, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let old_trimmed = old_name.trim();
+    let new_trimmed = new_name.trim();
+    if old_trimmed.is_empty()
+        || new_trimmed.is_empty()
+        || old_trimmed.eq_ignore_ascii_case(new_trimmed)
+        || guard
+            .settings
+            .rooms
+            .iter()
+            .any(|r| r.eq_ignore_ascii_case(new_trimmed))
+    {
+        return guard.snapshot();
+    }
+    if let Some(entry) = guard
+        .settings
+        .rooms
+        .iter_mut()
+        .find(|r| r.eq_ignore_ascii_case(old_trimmed))
+    {
+        *entry = new_trimmed.to_owned();
+    }
+    let stored_new = if new_trimmed.eq_ignore_ascii_case("Default") {
+        String::new()
+    } else {
+        new_trimmed.to_owned()
+    };
+    let is_old_default = old_trimmed.eq_ignore_ascii_case("Default");
+    let mut lights_changed = false;
+    for light in &mut guard.lights {
+        let lr = light.room.trim();
+        let matches = if is_old_default {
+            lr.is_empty() || lr.eq_ignore_ascii_case("Default")
+        } else {
+            lr.eq_ignore_ascii_case(old_trimmed)
+        };
+        if matches {
+            light.room = stored_new.clone();
+            lights_changed = true;
+        }
+    }
+    for meta in guard.settings.device_meta.values_mut() {
+        let mr = meta.room.trim();
+        let matches = if is_old_default {
+            mr.is_empty() || mr.eq_ignore_ascii_case("Default")
+        } else {
+            mr.eq_ignore_ascii_case(old_trimmed)
+        };
+        if matches {
+            meta.room = stored_new.clone();
+        }
+    }
+    if lights_changed {
+        guard.save_devices();
+    }
+    guard.save_settings();
+    guard.snapshot()
+}
+
+#[tauri::command]
+fn restore_room(
+    name: String,
+    light_ips: Vec<String>,
+    fan_ids: Vec<String>,
+    cast_ids: Vec<String>,
+    remove_auto_default: bool,
+    state: State<'_, SharedState>,
+) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return guard.snapshot();
+    }
+    if remove_auto_default && !trimmed.eq_ignore_ascii_case("Default") {
         guard
             .settings
             .rooms
-            .retain(|r| !r.eq_ignore_ascii_case(removed));
-        let mut lights_changed = false;
-        for light in &mut guard.lights {
-            if light.room.trim().eq_ignore_ascii_case(removed) {
-                light.room = String::new();
-                lights_changed = true;
-            }
-        }
-        for meta in guard.settings.device_meta.values_mut() {
-            if meta.room.trim().eq_ignore_ascii_case(removed) {
-                meta.room = String::new();
-            }
-        }
-        if lights_changed {
-            guard.save_devices();
-        }
-        guard.save_settings();
+            .retain(|r| !r.eq_ignore_ascii_case("Default"));
     }
+    if !guard
+        .settings
+        .rooms
+        .iter()
+        .any(|r| r.eq_ignore_ascii_case(trimmed))
+    {
+        guard.settings.rooms.push(trimmed.to_owned());
+    }
+    let stored = if trimmed.eq_ignore_ascii_case("Default") {
+        String::new()
+    } else {
+        trimmed.to_owned()
+    };
+    let mut lights_changed = false;
+    for light in &mut guard.lights {
+        if light_ips.iter().any(|ip| ip == &light.ip_address) {
+            light.room = stored.clone();
+            lights_changed = true;
+        }
+    }
+    for fan_id in fan_ids {
+        let key = format!("fan:{fan_id}");
+        guard
+            .settings
+            .device_meta
+            .entry(key)
+            .or_default()
+            .room = stored.clone();
+    }
+    for cast_id in cast_ids {
+        let key = format!("cast:{cast_id}");
+        guard
+            .settings
+            .device_meta
+            .entry(key)
+            .or_default()
+            .room = stored.clone();
+    }
+    if lights_changed {
+        guard.save_devices();
+    }
+    guard.save_settings();
     guard.snapshot()
+}
+
+#[tauri::command]
+fn reorder_device(
+    key: String,
+    target_room: String,
+    ordered_keys: Vec<String>,
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> AppSnapshot {
+    let snapshot = {
+        let mut guard = state.0.lock().expect("app state lock poisoned");
+        let room_trimmed = target_room.trim();
+        let stored_room = if room_trimmed.is_empty() || room_trimmed.eq_ignore_ascii_case("Default")
+        {
+            String::new()
+        } else {
+            room_trimmed.to_owned()
+        };
+
+        if let Some(ip) = key.strip_prefix("light:") {
+            if let Some(light) = guard.lights.iter_mut().find(|l| l.ip_address == ip) {
+                light.room = stored_room;
+                guard.save_devices();
+            }
+        } else if key.starts_with("fan:") || key.starts_with("cast:") {
+            guard
+                .settings
+                .device_meta
+                .entry(key)
+                .or_default()
+                .room = stored_room;
+        }
+        guard.settings.device_order = ordered_keys;
+        guard.save_settings();
+        guard.snapshot()
+    };
+    emit_snapshot(&app, &state.0);
+    snapshot
 }
 
 #[tauri::command]
@@ -1139,6 +1359,33 @@ fn spawn_event_bridge(
                             guard.status_message =
                                 Some(format!("Hue Bridge ({bridge_ip}): {message}"));
                         }
+                        Event::MatterLanDiscovered(found) => {
+                            guard.matter_discovered = found;
+                        }
+                        Event::MatterDevicePaired(fresh) => {
+                            let name = fresh.display_name();
+                            if let Some(existing) = guard
+                                .lights
+                                .iter_mut()
+                                .find(|l| l.ip_address == fresh.ip_address)
+                            {
+                                existing.apply_probe_update(&fresh);
+                            } else {
+                                guard.selected_ip = Some(fresh.ip_address.clone());
+                                guard.lights.push(fresh);
+                            }
+                            guard.save_devices();
+                            guard.status_message = Some(format!("Paired Matter device: {name}"));
+                            if guard.settings.notifications_enabled {
+                                notification = Some((
+                                    "Matter Device Paired".to_owned(),
+                                    format!("{name} is ready."),
+                                ));
+                            }
+                        }
+                        Event::MatterPairingFailed(msg) => {
+                            guard.status_message = Some(format!("Matter pairing failed: {msg}"));
+                        }
                         Event::Error(msg) => {
                             guard.is_scanning = false;
                             guard.status_message = Some(msg);
@@ -1261,6 +1508,7 @@ pub fn run() {
         fans: fan_controller,
         start_with_os: false,
         automations_changed: automations_tx,
+        matter_discovered: Vec::new(),
     }));
 
     let state_for_setup = shared.clone();
@@ -1350,9 +1598,13 @@ pub fn run() {
             refresh_all,
             add_light_by_ip,
             pair_hue_bridge,
+            pair_matter_device,
             update_settings,
             add_room,
             remove_room,
+            rename_room,
+            restore_room,
+            reorder_device,
             save_preset_color,
             remove_preset_color,
             minimize_window,
@@ -1419,6 +1671,7 @@ mod tests {
             fans: zuri_atomberg::FanController::spawn(),
             start_with_os: false,
             automations_changed: std::sync::mpsc::channel().0,
+            matter_discovered: Vec::new(),
         };
         let snap = state.snapshot();
         assert!(snap.demo_locked);
@@ -1452,6 +1705,7 @@ mod tests {
             fans: zuri_atomberg::FanController::spawn(),
             start_with_os: false,
             automations_changed: std::sync::mpsc::channel().0,
+            matter_discovered: Vec::new(),
         };
         assert!(!AppSettings::default().demo_mode);
 

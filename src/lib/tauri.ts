@@ -52,10 +52,33 @@ export const api = {
   refreshAll: () => invoke<AppSnapshot>("refresh_all"),
   addLightByIp: (ip: string) => invoke<AppSnapshot>("add_light_by_ip", { ip }),
   pairHueBridge: (ip: string) => invoke<AppSnapshot>("pair_hue_bridge", { ip }),
+  pairMatterDevice: (setupCode: string, label?: string) =>
+    invoke<AppSnapshot>("pair_matter_device", {
+      setupCode,
+      label: label?.trim() || null,
+    }),
   updateSettings: (patch: SettingsPatch) =>
     invoke<AppSnapshot>("update_settings", { patch }),
   addRoom: (name: string) => invoke<AppSnapshot>("add_room", { name }),
   removeRoom: (name: string) => invoke<AppSnapshot>("remove_room", { name }),
+  renameRoom: (oldName: string, newName: string) =>
+    invoke<AppSnapshot>("rename_room", { oldName, newName }),
+  restoreRoom: (
+    name: string,
+    lightIps: string[],
+    fanIds: string[],
+    castIds: string[],
+    removeAutoDefault: boolean
+  ) =>
+    invoke<AppSnapshot>("restore_room", {
+      name,
+      lightIps,
+      fanIds,
+      castIds,
+      removeAutoDefault,
+    }),
+  reorderDevice: (key: string, targetRoom: string, orderedKeys: string[]) =>
+    invoke<AppSnapshot>("reorder_device", { key, targetRoom, orderedKeys }),
   savePresetColor: (r: number, g: number, b: number) =>
     invoke<AppSnapshot>("save_preset_color", { r, g, b }),
   removePresetColor: (r: number, g: number, b: number) =>

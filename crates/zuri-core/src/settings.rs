@@ -149,6 +149,12 @@ pub struct AppSettings {
     /// Persisted Philips Hue Bridge CLIP API application keys, keyed by normalized bridge MAC or IP.
     #[serde(alias = "hue_keys")]
     pub hue_keys: BTreeMap<String, String>,
+    /// Whether the `zuri --mcp` server allows AI agent tool calls. On by default.
+    #[serde(alias = "mcp_enabled")]
+    pub mcp_enabled: bool,
+    /// Custom device ordering keys (`"light:<ip>"`, `"fan:<id>"`, `"cast:<id>"`).
+    #[serde(alias = "device_order")]
+    pub device_order: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -179,6 +185,8 @@ impl Default for AppSettings {
             device_meta: BTreeMap::new(),
             two_pane_layout: false,
             hue_keys: BTreeMap::new(),
+            mcp_enabled: true,
+            device_order: Vec::new(),
         }
     }
 }

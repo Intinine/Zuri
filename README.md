@@ -29,6 +29,16 @@
 7. **Shelly (Gen1 & Gen2/Gen3)** — mDNS discovery (`_shelly._tcp.local.`) with automatic Gen2+ JSON-RPC (`/rpc/Light.Set`, `RGB.Set`, `Switch.Set`, `Shelly.Reboot`) and Gen1 HTTP (`/light/0`, `/color/0`, `/relay/0`, `/reboot`).
 8. **Tasmota** — Local HTTP JSON API (`/cm?cmnd=Status%200`, `Power`, `Dimmer`, `CT`, `Color`, `Power BLINK`, `Restart 1`), added by IP or probe.
 9. **TP-Link Kasa** — Legacy local XOR-autokey protocol (`UDP/TCP 9999`) for both smart bulbs (`on_off`, `brightness`, `color_temp`, `hue`/`saturation`) and smart plugs/switches (`relay_state`).
+10. **Matter (Controller)** — Pure-Rust Matter controller (`matter-controller`) supporting mDNS discovery (`_matter._tcp.local.` / `_matterc._udp.local.`), multi-admin setup-code commissioning (`11`/`21`-digit or `MT:...` QR payload), and local encrypted `OnOff`, `LevelControl`, and `ColorControl` control.
+
+## Prerequisites
+
+- **Same local network (Wi‑Fi / Ethernet)**: Zuri does not handle initial Wi‑Fi provisioning. Every device must already be connected to the same LAN as your computer, with mDNS/SSDP/UDP broadcast allowed (avoid guest networks or client/AP isolation).
+- **Matter devices**: Already-on-Wi‑Fi Matter devices (e.g. added via Apple Home, Google Home, or Alexa) are **discoverable** on the LAN via `_matter._tcp.local.` over IPv6, **but** cannot be controlled until paired. Open the original app, enable **multi-admin / pairing mode** to get a setup pairing code, and pair it once in **Add a device**. Matter-over-Thread devices also require an existing **Thread Border Router** on the same IPv6 LAN.
+- **Philips Hue**: The bridge is auto-discovered over mDNS (or enter its IP directly in **Add a device**). Press the physical link button on the bridge and click **Pair** once to import its bulbs over CLIP v2.
+- **Govee LAN**: Enable *LAN Control* per device inside the Govee mobile app.
+- **Tasmota**: Add manually by IP under **Add a device**.
+- **MCP Server**: Toggle on or off anytime in **Settings → MCP Server** (enabled by default).
 
 ## Other devices
 

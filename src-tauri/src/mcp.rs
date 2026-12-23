@@ -187,6 +187,10 @@ impl Server {
     }
 
     async fn call(&self, tool: &str, args: &Value) -> Result<String, String> {
+        let settings = self.storage.load_settings().await;
+        if !settings.mcp_enabled {
+            return Err("MCP server is disabled in Zuri Settings.".to_owned());
+        }
         match tool {
             "list_devices" => self.list_devices().await.map(pretty),
             "discover_devices" => {
@@ -608,7 +612,7 @@ fn initialize(params: &Value) -> Value {
         "protocolVersion": version,
         "capabilities": { "tools": {} },
         "serverInfo": { "name": "zuri", "title": "Zuri home control", "version": env!("CARGO_PKG_VERSION") },
-        "instructions": "Zuri controls the user's smart lights (WiZ, Yeelight, LIFX, WLED, Hue), Atomberg fans and Google Cast speakers on their local network. Start with list_devices; call discover_devices to search the network. Refer to devices by the id or name list_devices returns.",
+        "instructions": "Zuri controls the user's smart lights (WiZ, Yeelight, LIFX, WLED, Hue, Govee, Shelly, Tasmota, Kasa, Matter), Atomberg fans, and Google Cast / AirPlay speakers on their local network. Start with list_devices; call discover_devices to search the network. Refer to devices by the id or name list_devices returns.",
     })
 }
 

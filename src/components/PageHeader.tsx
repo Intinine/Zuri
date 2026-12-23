@@ -32,7 +32,6 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           <div className="brand">
             <span aria-hidden="true" className="brand-mark" />
             Zuri
-            {theme === "Swiss" && <span className="opacity-60">/ Local light control</span>}
           </div>
         )}
         <h1

@@ -1,5 +1,6 @@
 use crate::color::Rgb;
 use crate::model::{LightProtocol, SavedDeviceRecord, SmartLight};
+use crate::providers::matter::{MatterDiscoveredDevice, browse_matter_lan};
 use crate::service::UniversalLightService;
 use crate::settings::AppSettings;
 use crate::storage::Storage;
@@ -31,6 +32,10 @@ pub enum Command {
     RefreshAll(Vec<DeviceTarget>),
     AddLightByIp(String),
     PairHueBridge(String),
+    PairMatterDevice {
+        setup_code: String,
+        label: Option<String>,
+    },
     SetPower {
         target: DeviceTarget,
         is_on: bool,
@@ -67,7 +72,7 @@ pub enum Command {
     PulseLight(DeviceTarget),
     RebootLight(DeviceTarget),
     SaveDevices(Vec<SavedDeviceRecord>),
-    SaveSettings(AppSettings),
+    SaveSettings(Box<AppSettings>),
     Shutdown,
 }
 
@@ -94,6 +99,9 @@ pub enum Event {
         bridge_ip: String,
         message: String,
     },
+    MatterLanDiscovered(Vec<MatterDiscoveredDevice>),
+    MatterDevicePaired(SmartLight),
+    MatterPairingFailed(String),
     PowerResult {
         ip: String,
         requested_on: bool,
@@ -211,6 +219,7 @@ async fn run_worker(
                 let settings = storage.load_settings().await;
                 let saved_devices = storage.load_devices().await;
                 service.set_hue_keys(&settings.hue_keys);
+                service.set_matter_dir(storage.data_dir().join("matter"));
                 emit(
                     &event_tx,
                     &waker,
@@ -222,11 +231,21 @@ async fn run_worker(
             }
             Command::ScanNetwork => {
                 let service = service.clone();
+                let event_tx_m = event_tx.clone();
+                let waker_m = waker.clone();
                 let event_tx = event_tx.clone();
                 let waker = waker.clone();
                 tokio::spawn(async move {
                     let lights = service.discover_all(Duration::from_millis(3000)).await;
                     emit(&event_tx, &waker, Event::ScanCompleted(lights));
+                });
+                tokio::spawn(async move {
+                    let found = tokio::task::spawn_blocking(|| {
+                        browse_matter_lan(Duration::from_millis(2500))
+                    })
+                    .await
+                    .unwrap_or_default();
+                    emit(&event_tx_m, &waker_m, Event::MatterLanDiscovered(found));
                 });
             }
             Command::RefreshAll(targets) => {
@@ -334,6 +353,17 @@ async fn run_worker(
                             &waker,
                             Event::HuePairingFailed { bridge_ip, message },
                         ),
+                    }
+                });
+            }
+            Command::PairMatterDevice { setup_code, label } => {
+                let service = service.clone();
+                let event_tx = event_tx.clone();
+                let waker = waker.clone();
+                tokio::spawn(async move {
+                    match service.pair_matter_device(&setup_code, label).await {
+                        Ok(light) => emit(&event_tx, &waker, Event::MatterDevicePaired(light)),
+                        Err(msg) => emit(&event_tx, &waker, Event::MatterPairingFailed(msg)),
                     }
                 });
             }

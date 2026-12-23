@@ -5,6 +5,7 @@ use crate::providers::govee::GoveeProvider;
 use crate::providers::hue::{HuePairResult, HueProvider};
 use crate::providers::kasa::KasaProvider;
 use crate::providers::lifx::LifxProvider;
+use crate::providers::matter::MatterProvider;
 use crate::providers::shelly::ShellyProvider;
 use crate::providers::tasmota::TasmotaProvider;
 use crate::providers::wiz::WizProvider;
@@ -20,6 +21,7 @@ use tokio::task::JoinSet;
 pub struct UniversalLightService {
     providers: HashMap<LightProtocol, Arc<dyn LightProvider>>,
     hue: Option<Arc<HueProvider>>,
+    matter: Option<Arc<MatterProvider>>,
 }
 
 impl Default for UniversalLightService {
@@ -32,6 +34,7 @@ impl UniversalLightService {
     pub fn new() -> Self {
         let mut providers: HashMap<LightProtocol, Arc<dyn LightProvider>> = HashMap::new();
         let hue = Arc::new(HueProvider::default());
+        let matter = Arc::new(MatterProvider::default());
         providers.insert(LightProtocol::WiZ, Arc::new(WizProvider));
         providers.insert(
             LightProtocol::Yeelight,
@@ -44,9 +47,11 @@ impl UniversalLightService {
         providers.insert(LightProtocol::Shelly, Arc::new(ShellyProvider::default()));
         providers.insert(LightProtocol::Tasmota, Arc::new(TasmotaProvider::default()));
         providers.insert(LightProtocol::Kasa, Arc::new(KasaProvider));
+        providers.insert(LightProtocol::Matter, matter.clone());
         Self {
             providers,
             hue: Some(hue),
+            matter: Some(matter),
         }
     }
 
@@ -55,7 +60,26 @@ impl UniversalLightService {
         Self {
             providers,
             hue: None,
+            matter: None,
         }
+    }
+
+    pub fn set_matter_dir(&self, dir: std::path::PathBuf) {
+        if let Some(matter) = &self.matter {
+            matter.set_data_dir(dir);
+        }
+    }
+
+    pub async fn pair_matter_device(
+        &self,
+        setup_code: &str,
+        label: Option<String>,
+    ) -> Result<SmartLight, String> {
+        let matter = self
+            .matter
+            .as_ref()
+            .ok_or_else(|| "Matter provider is unavailable.".to_owned())?;
+        matter.pair_device(setup_code, label).await
     }
 
     pub fn set_hue_keys(&self, keys: &BTreeMap<String, String>) {

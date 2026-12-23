@@ -341,6 +341,7 @@ export const App: React.FC = () => {
           unpairedHueBridges={lights.filter(
             (l) => l.protocol === "Hue" && !l.ipAddress.includes("#")
           )}
+          matterDiscovered={snapshot.matterDiscovered}
           onScanNetwork={() => {
             void api.castSearch().then(setSnapshot);
             void api.scanNetwork().then(setSnapshot);
@@ -348,6 +349,9 @@ export const App: React.FC = () => {
           onRefreshAll={() => void api.refreshAll().then(setSnapshot)}
           onAddByIp={(ip) => void api.addLightByIp(ip).then(setSnapshot)}
           onPairHueBridge={(ip) => void api.pairHueBridge(ip).then(setSnapshot)}
+          onPairMatterDevice={(code, label) =>
+            void api.pairMatterDevice(code, label).then(setSnapshot)
+          }
         />
       )}
     </div>
@@ -370,6 +374,9 @@ export const App: React.FC = () => {
       {activeTab === "settings" && (
         <SettingsPane
           settings={settings}
+          lights={lights}
+          fans={fans.fans}
+          castDevices={cast.devices}
           demoLocked={snapshot.demoLocked}
           showBrand={!twoPane}
           updateState={updateState}
@@ -378,6 +385,14 @@ export const App: React.FC = () => {
           onUpdateSettings={handleUpdateSettings}
           onAddRoom={(name) => void api.addRoom(name).then(setSnapshot)}
           onRemoveRoom={(name) => void api.removeRoom(name).then(setSnapshot)}
+          onRenameRoom={(oldName, newName) =>
+            void api.renameRoom(oldName, newName).then(setSnapshot)
+          }
+          onRestoreRoom={(name, lightIps, fanIds, castIds, removeAutoDefault) =>
+            void api
+              .restoreRoom(name, lightIps, fanIds, castIds, removeAutoDefault)
+              .then(setSnapshot)
+          }
         />
       )}
     </>
@@ -390,6 +405,7 @@ export const App: React.FC = () => {
       cast={cast}
       settings={settings}
       isLight={isLight}
+      twoPane={twoPane}
       selected={twoPane ? selection : null}
       onOpen={openPanel}
       onTogglePower={handleTogglePower}
@@ -398,6 +414,9 @@ export const App: React.FC = () => {
         void api.fanCommand(id, command).then(setSnapshot).catch(console.error)
       }
       onCastToggle={(id) => void api.castToggle(id).then(setSnapshot).catch(console.error)}
+      onReorderDevice={(key, targetRoom, orderedKeys) =>
+        void api.reorderDevice(key, targetRoom, orderedKeys).then(setSnapshot).catch(console.error)
+      }
     />
   );
 
@@ -437,7 +456,7 @@ export const App: React.FC = () => {
           {settings.theme === "Poster" && nav}
 
           <div className="flex-1 min-h-0 flex">
-            <div className="relative w-[42%] min-w-[270px] max-w-[460px] h-full flex flex-col shrink-0">
+            <div className="relative w-[46%] min-w-[320px] max-w-[520px] h-full flex flex-col shrink-0">
               <div className="flex-1 min-h-0">{devicesPane}</div>
               {settings.theme !== "Poster" && nav}
             </div>

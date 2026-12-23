@@ -949,3 +949,107 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
   border-radius: 99px;
   background: #0b0b0b;
 }
+
+/* Long-press drag-and-drop reorder animations tailored to each theme's character. */
+.tile-dragging-source {
+  opacity: 0.28;
+  transform: scale(0.96);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  margin: 0;
+  will-change: transform;
+  transform-origin: center;
+  animation: drag-pickup-glass 220ms var(--ease-spring) forwards;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.36);
+}
+
+@keyframes drag-pickup-glass {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
+@keyframes drag-pickup-swiss {
+  from { transform: scale(1); }
+  to { transform: scale(1.015); }
+}
+
+@keyframes drag-pickup-revu {
+  from { transform: scale(1) rotate(0deg); }
+  to { transform: scale(1.03) rotate(-1.2deg); }
+}
+
+@keyframes drag-pickup-poster {
+  from { transform: scale(1) rotate(0deg); }
+  to { transform: scale(1.05) rotate(1.6deg); }
+}
+
+[data-theme="swiss"] .drag-ghost {
+  animation-name: drag-pickup-swiss;
+  animation-timing-function: var(--ease-out);
+  box-shadow: 0 6px 18px rgba(11, 11, 15, 0.14);
+}
+
+[data-theme="revu"] .drag-ghost {
+  animation-name: drag-pickup-revu;
+  box-shadow: 0 16px 32px rgba(17, 17, 19, 0.16);
+}
+
+[data-theme="poster"] .drag-ghost {
+  animation-name: drag-pickup-poster;
+  box-shadow: 6px 6px 0 0 var(--ink);
+}
+
+.room-drop-active {
+  border-radius: var(--r-card);
+  outline: 2px dashed var(--accent-color);
+  outline-offset: 6px;
+  background: color-mix(in srgb, var(--accent-color) 6%, transparent);
+  transition: background-color 180ms var(--ease-out), outline-color 180ms var(--ease-out);
+}
+
+[data-theme="swiss"] .room-drop-active {
+  outline: 1px solid var(--ink);
+  outline-offset: 4px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+[data-theme="poster"] .room-drop-active {
+  outline: 2px dashed var(--ink);
+  outline-offset: 6px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.tile-drop-target {
+  position: relative;
+}
+
+.tile-drop-target::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--tile-radius) + 3px);
+  border: 2px solid var(--accent-color);
+  pointer-events: none;
+  z-index: 20;
+  animation: fade-in 120ms var(--ease-out) both;
+}
+
+[data-theme="swiss"] .tile-drop-target::before {
+  border: 1.5px solid var(--ink);
+}
+
+[data-theme="poster"] .tile-drop-target::before {
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 0 var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drag-ghost {
+    animation: none;
+  }
+}
