@@ -3,8 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "Screenshots/**"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "Screenshots/**"
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -39,8 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15-intel avoids GitHub's macOS arm64 runner capacity/queue outages while still building/checking Apple targets.
-        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -63,11 +68,7 @@ jobs:
             libssl-dev
 
       - name: Install Rust toolchain
-        run: |
-          rustup toolchain install stable --profile minimal --component clippy
-          if [ "${{ runner.os }}" = "macOS" ]; then
-            rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          fi
+        run: rustup toolchain install stable --profile minimal --component clippy
         shell: bash
 
       - uses: Swatinem/rust-cache@v2

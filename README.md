@@ -1,6 +1,18 @@
 # ZURI — Local Smart Home Control (Tauri + Rust)
 
-**ZURI** (formerly Limelight) is a cross-platform desktop application built with **Tauri v2**, **React**, **TypeScript**, **Tailwind CSS**, and **Rust** (`tokio`) to discover and control smart lights and cast laptop audio to Google Cast speakers over the local network with zero cloud accounts or subscription keys.
+**ZURI** (formerly Limelight) is a cross-platform desktop application built with **Tauri v2**, **React**, **TypeScript**, **Tailwind CSS**, and **Rust** (`tokio`) to discover and control smart lights, Atomberg fans, and cast laptop audio to Google Cast and AirPlay 1 (RAOP) speakers over the local network with zero cloud accounts or subscription keys.
+
+---
+
+## Screenshots
+
+| Default (Glass) | Swiss |
+| :---: | :---: |
+| ![Default dark theme showing room-grouped devices](Screenshots/zuri-1.png) | ![Swiss theme showing room-grouped devices](Screenshots/zuri-2.png) |
+| **Default — Two-pane & Settings** | **Swiss — Two-pane & Light Controls** |
+| ![Default dark theme in two-pane layout with appearance settings](Screenshots/zuri-5.png) | ![Swiss theme in two-pane layout with brightness, temperature, and color presets](Screenshots/zuri-6.png) |
+| **Revu — Settings** | **Revu — Two-pane Layout** |
+| ![Revu theme showing settings and theme picker](Screenshots/zuri-3.png) | ![Revu theme in two-pane layout with devices and settings](Screenshots/zuri-4.png) |
 
 ---
 
@@ -8,9 +20,9 @@
 
 | Component | Purpose |
 |---|---|
-| [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend showing one panel at a time (the device list, an opened device, Automations or Settings) in four themes: Glass (translucent Acrylic), Swiss, Revu and Poster. Room-grouped device tiles whose icon toggles and whose body opens the device, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
+| [`src/`](src) | React + TypeScript + Tailwind CSS v4 frontend supporting single-pane or two-pane layouts (device list alongside an opened device, Automations, or Settings) in four themes: Glass (translucent Acrylic), Swiss, Revu and Poster. Room-grouped device tiles whose icon toggles and whose body opens the device, adaptive-contrast brightness & blackbody Kelvin pill sliders, HSB color presets, 33-scene browser, network discovery, appearance settings, and per-light settings modal. |
 | [`src-tauri`](src-tauri/Cargo.toml) | Tauri v2 desktop shell bridging frontend IPC commands/events to `LightEngine`, managing the system tray (closing frees the webview, so ZURI idles at a few tens of MB), start at sign-in, the automation scheduler, the refresh loop (paused while in the tray), and live Acrylic backdrop updates. |
-| [`crates/zuri-core`](crates/zuri-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`, `Govee`, `Shelly`, `Tasmota`, `Kasa`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
+| [`crates/zuri-core`](crates/zuri-core/Cargo.toml) | Pure domain models (`SmartLight`, `LightState`, `WizScene`, `LightIconKind`), color & Kelvin math, async `LightProvider` drivers (`WiZ`, `Yeelight`, `LIFX`, `WLED`, `Hue`, `Govee`, `Shelly`, `Tasmota`, `Kasa`, `Matter`), atomic JSON persistence, and the `tokio` `LightEngine` actor with 150ms debouncing. |
 | [`crates/zuri-platform`](crates/zuri-platform/Cargo.toml) | Cross-platform OS adapters (`OsAppPaths`, `NativeWindowEffects` for DWM Acrylic & rounded corners, and `NativeNotifier`). |
 | [`crates/zuri-cast`](crates/zuri-cast/Cargo.toml) | Casts the laptop's system audio (WASAPI loopback, never the microphone) to Google Cast and AirPlay 1 (RAOP) speakers: mDNS discovery, Cast v2 over TLS with a per-session stream server, and unencrypted RAOP RTSP/RTP (`L16/44100/2`). |
 | [`crates/zuri-atomberg`](crates/zuri-atomberg/Cargo.toml) | Local control of Atomberg smart fans: listens for their LAN beacons and state packets, and sends commands only to fans it has heard. |
@@ -100,6 +112,7 @@ Three tabs: **Devices**, **Automations** and **Settings**.
 
 - **Devices** lists everything in one place: lights grouped by room, then fans, then speakers and TVs. Tap a tile's round button to switch it (or start/stop casting); tap the rest of the tile to open its controls on the right. **Add device** scans for lights and Cast devices or adds a light by IP. Fans appear on their own.
 - **Automations** run at a time of day on chosen weekdays: lights (all, a room, or one light) on/off with optional brightness and white temperature, fans on/off with optional speed, cast to a speaker or TV, or stop casting. They run while ZURI is open or in the tray; ones missed while the laptop slept are skipped rather than run late. **Run now** tries one immediately.
+- **Settings → Appearance**: Choose between **Default (Glass/Acrylic)**, **Swiss**, **Revu**, and **Poster** themes, toggle the **Two-pane layout** (keep devices on the left with controls, Automations, or Settings on the right), and customize dark/light/system mode, transparency, opacity, and accent color.
 - **Settings → Background**: *Keep running in the tray* (on by default for new installs) and *Start when you sign in*, which launches ZURI hidden in the tray (`--hidden`).
 
 ## Build, Test & Demo Mode
