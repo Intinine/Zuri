@@ -10,6 +10,7 @@ import type {
   ThemeMode,
   UpdateStateDto,
 } from "../types";
+import { ROOM_ICONS, resolveRoomIcon } from "../lib/devices";
 import { THEMES } from "../lib/theme";
 import { ColorPopover } from "./ColorPopover";
 import { Icon } from "./Icons";
@@ -32,6 +33,7 @@ interface SettingsPaneProps {
   onAddRoom: (name: string) => void;
   onRemoveRoom: (name: string) => void;
   onRenameRoom: (oldName: string, newName: string) => void;
+  onSetRoomIcon: (name: string, icon: string) => void;
   onRestoreRoom: (
     name: string,
     lightIps: string[],
@@ -64,15 +66,6 @@ interface UndoRoomPayload {
   removeAutoDefault: boolean;
 }
 
-const roomIconName = (name: string): string => {
-  const lower = name.toLowerCase();
-  if (lower.includes("bed")) return "moon";
-  if (lower.includes("office") || lower.includes("desk") || lower.includes("study")) return "ScreenBar";
-  if (lower.includes("kitchen") || lower.includes("dining")) return "sun";
-  if (lower.includes("living") || lower.includes("lounge") || lower.includes("tv")) return "tv";
-  return "home";
-};
-
 const normRoom = (raw: string) => raw.trim().toLowerCase() || "default";
 
 export const SettingsPane: React.FC<SettingsPaneProps> = ({
@@ -89,9 +82,14 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
   onAddRoom,
   onRemoveRoom,
   onRenameRoom,
+  onSetRoomIcon,
   onRestoreRoom,
 }) => {
+  const [roomBarMode, setRoomBarMode] = useState<"search" | "add">("search");
+  const [roomQuery, setRoomQuery] = useState("");
   const [roomInput, setRoomInput] = useState("");
+  const roomInputRef = useRef<HTMLInputElement>(null);
+  const [iconPickerRoom, setIconPickerRoom] = useState<string | null>(null);
   const [accentPickerOpen, setAccentPickerOpen] = useState(false);
   const [openMenuRoom, setOpenMenuRoom] = useState<string | null>(null);
   const [renamingRoom, setRenamingRoom] = useState<string | null>(null);
@@ -112,11 +110,24 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!openMenuRoom) return;
-    const onDocClick = () => setOpenMenuRoom(null);
+    if (!openMenuRoom && !iconPickerRoom) return;
+    const onDocClick = () => {
+      setOpenMenuRoom(null);
+      setIconPickerRoom(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenuRoom(null);
+        setIconPickerRoom(null);
+      }
+    };
     window.addEventListener("click", onDocClick);
-    return () => window.removeEventListener("click", onDocClick);
-  }, [openMenuRoom]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("click", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenuRoom, iconPickerRoom]);
 
   const roomDevices = (room: string) => {
     const key = normRoom(room);
@@ -202,13 +213,37 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
   const opacityPct = Math.round(settings.windowOpacity * 100);
   const isCustomAccent = !ACCENT_PALETTE.some((s) => rgbEqual(s.rgb, settings.accentColor));
 
-  const handleAddRoom = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = roomInput.trim();
-    if (!trimmed) return;
-    onAddRoom(trimmed);
+  const enterAddRoomMode = () => {
+    setRoomBarMode("add");
+    setRoomInput("");
+    window.requestAnimationFrame(() => roomInputRef.current?.focus());
+  };
+
+  const exitAddRoomMode = () => {
+    setRoomBarMode("search");
     setRoomInput("");
   };
+
+  const handleAddRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (roomBarMode === "search") {
+      enterAddRoomMode();
+      return;
+    }
+    const trimmed = roomInput.trim();
+    if (!trimmed) {
+      roomInputRef.current?.focus();
+      return;
+    }
+    onAddRoom(trimmed);
+    setRoomInput("");
+    setRoomQuery("");
+    setRoomBarMode("search");
+  };
+
+  const filteredRooms = roomQuery.trim()
+    ? settings.rooms.filter((r) => r.toLowerCase().includes(roomQuery.trim().toLowerCase()))
+    : settings.rooms;
 
   return (
     <div className="relative h-full flex flex-col p-1">
@@ -414,29 +449,79 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
           <h3 className={`text-[14.5px] font-semibold ${primaryText}`}>Rooms</h3>
 
           <form onSubmit={handleAddRoom} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={roomInput}
-              onChange={(e) => setRoomInput(e.target.value)}
-              placeholder="New room name (e.g. Studio)"
-              className="flex-1 h-[30px] px-2.5 rounded-xl border text-[12.5px] outline-none transition-colors field"
-            />
-            <button
-              type="submit"
-              style={{ backgroundColor: accentCss, color: accentInk }}
-              className="h-[30px] px-3.5 rounded-xl text-[12px] font-semibold press hover:opacity-90 cursor-pointer shrink-0"
-            >
-              Add
-            </button>
+            <div className="relative flex-1 min-w-0 flex items-center">
+              {roomBarMode === "search" && (
+                <Icon
+                  name="search"
+                  className="pointer-events-none w-[14px] h-[14px] text-ink/55 absolute left-2.5"
+                />
+              )}
+              <input
+                ref={roomInputRef}
+                type="text"
+                aria-label={roomBarMode === "search" ? "Search rooms" : "New room name"}
+                value={roomBarMode === "search" ? roomQuery : roomInput}
+                onChange={(e) =>
+                  roomBarMode === "search"
+                    ? setRoomQuery(e.target.value)
+                    : setRoomInput(e.target.value)
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && roomBarMode === "add") {
+                    e.preventDefault();
+                    exitAddRoomMode();
+                  }
+                }}
+                placeholder={
+                  roomBarMode === "search" ? "Search rooms…" : "New room name (e.g. Studio)"
+                }
+                className={`w-full h-[32px] rounded-xl border text-[12.5px] outline-none transition-colors field ${
+                  roomBarMode === "search" ? "pl-8 pr-7" : "px-2.5 pr-2.5"
+                }`}
+              />
+              {roomBarMode === "search" && roomQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setRoomQuery("")}
+                  className="absolute right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-ink/60 hover:text-ink hover:bg-wash cursor-pointer text-[14px] leading-none"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            {roomBarMode === "search" ? (
+              <button
+                type="button"
+                onClick={enterAddRoomMode}
+                style={{ backgroundColor: accentCss, color: accentInk }}
+                className="h-[32px] px-3.5 rounded-xl text-[12px] font-semibold press hover:opacity-90 cursor-pointer shrink-0"
+              >
+                Add
+              </button>
+            ) : (
+              <button
+                type="submit"
+                aria-label="Add room"
+                title="Add room"
+                style={{ backgroundColor: accentCss, color: accentInk }}
+                className="h-[32px] w-[32px] rounded-xl flex items-center justify-center press hover:opacity-90 cursor-pointer shrink-0"
+              >
+                <Icon name="plus" className="w-[15px] h-[15px]" />
+              </button>
+            )}
           </form>
 
           {settings.rooms.length === 0 ? (
             <p className={`text-[12px] ${mutedText}`}>No rooms configured.</p>
+          ) : filteredRooms.length === 0 ? (
+            <p className={`text-[12px] ${mutedText}`}>No rooms match “{roomQuery.trim()}”.</p>
           ) : (
             <div className="flex flex-col divide-y divide-hairline rounded-xl border border-hairline bg-ink/[0.02]">
-              {settings.rooms.map((room) => {
+              {filteredRooms.map((room) => {
                 const counts = roomDevices(room);
                 const isRenaming = renamingRoom === room;
+                const currentIcon = resolveRoomIcon(room, settings.roomIcons);
                 const countLabel =
                   counts.lights.length > 0 && counts.total > counts.lights.length
                     ? `${counts.lights.length} ${counts.lights.length === 1 ? "light" : "lights"} · ${counts.total} total`
@@ -449,12 +534,66 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
                 return (
                   <div
                     key={room}
-                    className="relative flex items-center justify-between gap-3 px-3 py-2.5"
+                    className={`relative flex items-center justify-between gap-3 px-3 py-2.5 ${
+                      iconPickerRoom === room || openMenuRoom === room ? "z-30" : ""
+                    }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <span className="w-7 h-7 rounded-lg bg-wash flex items-center justify-center text-ink shrink-0">
-                        <Icon name={roomIconName(room)} className="w-4 h-4" />
-                      </span>
+                      <div className="relative shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Change icon for ${room}`}
+                          title="Change icon"
+                          aria-haspopup="dialog"
+                          aria-expanded={iconPickerRoom === room}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuRoom(null);
+                            setIconPickerRoom((prev) => (prev === room ? null : room));
+                          }}
+                          className="press w-8 h-8 rounded-lg bg-wash hover:bg-wash-strong flex items-center justify-center text-ink cursor-pointer transition-colors"
+                        >
+                          <Icon name={currentIcon} className="w-4 h-4" />
+                        </button>
+
+                        {iconPickerRoom === room && (
+                          <div
+                            role="dialog"
+                            aria-label={`Choose icon for ${room}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="animate-pop absolute left-0 top-[calc(100%+6px)] z-40 w-[232px] rounded-pop border p-2.5 shadow-xl backdrop-blur-xl popover"
+                          >
+                            <div className="grid grid-cols-6 gap-1.5">
+                              {ROOM_ICONS.map((item) => {
+                                const selected = currentIcon === item.id;
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    title={item.label}
+                                    aria-label={item.label}
+                                    aria-pressed={selected}
+                                    onClick={() => {
+                                      onSetRoomIcon(room, item.id);
+                                      setIconPickerRoom(null);
+                                    }}
+                                    style={
+                                      selected
+                                        ? { backgroundColor: accentCss, color: accentInk }
+                                        : undefined
+                                    }
+                                    className={`press w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                                      selected ? "" : "text-ink/80 hover:text-ink hover:bg-wash"
+                                    }`}
+                                  >
+                                    <Icon name={item.id} className="w-4 h-4" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                       {isRenaming ? (
                         <form onSubmit={commitRename} className="flex items-center gap-1.5 flex-1 min-w-0">
                           <input
@@ -754,30 +893,38 @@ export const SettingsPane: React.FC<SettingsPaneProps> = ({
             aria-modal="true"
             aria-label={`Delete ${pendingDeleteRoom.name}`}
             onClick={(e) => e.stopPropagation()}
-            className="animate-pop w-full max-w-[400px] rounded-card border p-5 backdrop-blur-xl shadow-2xl popover flex flex-col gap-4"
+            className="animate-pop w-full max-w-[400px] rounded-card border p-6 backdrop-blur-xl shadow-2xl popover flex flex-col gap-5"
           >
-            <h3 className={`text-[17px] font-semibold leading-snug ${primaryText}`}>
-              Delete &ldquo;{pendingDeleteRoom.name}&rdquo;?
-            </h3>
-            <p className={`text-[13px] leading-relaxed ${mutedText}`}>
-              {pendingDeleteRoom.name} contains {pendingDeleteRoom.count} devices. Are you sure
-              you want to delete it? The devices in this room will be moved to &ldquo;Default&rdquo;.
-            </p>
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-col gap-2">
+              <h3 className={`text-[17px] font-semibold leading-snug ${primaryText}`}>
+                Delete &ldquo;{pendingDeleteRoom.name}&rdquo;?
+              </h3>
+              <p className={`text-[13.5px] leading-relaxed ${mutedText}`}>
+                This room contains{" "}
+                <span className={`font-semibold tabular-nums ${primaryText}`}>
+                  {pendingDeleteRoom.count}{" "}
+                  {pendingDeleteRoom.count === 1 ? "device" : "devices"}
+                </span>
+                . Deleting it will move{" "}
+                {pendingDeleteRoom.count === 1 ? "it" : "them"} to{" "}
+                <span className={`font-semibold ${primaryText}`}>Default</span>.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setPendingDeleteRoom(null)}
-                className="press h-[32px] px-3.5 rounded-xl text-[12px] font-semibold cursor-pointer btn-quiet"
+                className="press h-[34px] px-4 rounded-xl text-[12.5px] font-semibold cursor-pointer btn-quiet"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => executeRemoveRoom(pendingDeleteRoom.name)}
-                style={{ backgroundColor: "var(--danger)", color: "#ffffff" }}
-                className="press h-[32px] px-3.5 rounded-xl text-[12px] font-semibold cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: "var(--danger)", color: "#141418" }}
+                className="press h-[34px] px-4 rounded-xl text-[12.5px] font-semibold cursor-pointer hover:opacity-90"
               >
-                Delete
+                Delete room
               </button>
             </div>
           </div>

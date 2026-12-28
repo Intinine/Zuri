@@ -64,12 +64,10 @@ if (winNsis) {
 
 const macApp = findPair(".app.tar.gz");
 if (macApp) {
-  const entry = {
+  platforms["darwin-aarch64"] = {
     signature: macApp.signature,
     url: assetUrl(macApp.name),
   };
-  platforms["darwin-aarch64"] = entry;
-  platforms["darwin-x86_64"] = entry;
 }
 
 const linuxAppImage = findPair(".AppImage");

@@ -36,7 +36,19 @@ export type IconName =
   | "speakers"
   | "home"
   | "edit"
-  | "grip";
+  | "grip"
+  | "bed"
+  | "sofa"
+  | "utensils"
+  | "bath"
+  | "briefcase"
+  | "garage"
+  | "trees"
+  | "door"
+  | "dumbbell"
+  | "gamepad"
+  | "music"
+  | "heart";
 
 interface IconProps {
   name: IconName | string;
@@ -351,6 +363,111 @@ export const Icon: React.FC<IconProps> = ({ name, className = "w-5 h-5" }) => {
           <circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none" />
           <circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none" />
           <circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "bed":
+      return (
+        <svg {...common}>
+          <path d="M2 4v16" />
+          <path d="M2 8h18a2 2 0 0 1 2 2v10" />
+          <path d="M2 17h20" />
+          <path d="M6 8v9" />
+        </svg>
+      );
+    case "sofa":
+      return (
+        <svg {...common}>
+          <path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3" />
+          <path d="M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z" />
+          <path d="M4 18v2" />
+          <path d="M20 18v2" />
+        </svg>
+      );
+    case "utensils":
+      return (
+        <svg {...common}>
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+          <path d="M7 2v20" />
+          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+      );
+    case "bath":
+      return (
+        <svg {...common}>
+          <path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-.5C4.683 3 4 3.683 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
+          <line x1="10" x2="8" y1="5" y2="7" />
+          <line x1="2" x2="22" y1="12" y2="12" />
+          <line x1="7" x2="7" y1="19" y2="21" />
+          <line x1="17" x2="17" y1="19" y2="21" />
+        </svg>
+      );
+    case "briefcase":
+      return (
+        <svg {...common}>
+          <rect width="20" height="14" x="2" y="7" rx="2" />
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+        </svg>
+      );
+    case "garage":
+      return (
+        <svg {...common}>
+          <path d="M20 20V8l-8-5-8 5v12" />
+          <path d="M6 20v-9h12v9" />
+          <path d="M6 14h12" />
+          <path d="M6 17h12" />
+        </svg>
+      );
+    case "trees":
+      return (
+        <svg {...common}>
+          <path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z" />
+          <path d="M7 16v6" />
+          <path d="M13 19v3" />
+          <path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5" />
+        </svg>
+      );
+    case "door":
+      return (
+        <svg {...common}>
+          <path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14" />
+          <path d="M2 20h20" />
+          <path d="M14 12v.01" />
+        </svg>
+      );
+    case "dumbbell":
+      return (
+        <svg {...common}>
+          <path d="m6.5 6.5 11 11" />
+          <path d="m21 21-1-1" />
+          <path d="m3 3 1 1" />
+          <path d="m18 22 4-4" />
+          <path d="m2 6 4-4" />
+          <path d="m3 10 7-7" />
+          <path d="m14 21 7-7" />
+        </svg>
+      );
+    case "gamepad":
+      return (
+        <svg {...common}>
+          <line x1="6" x2="10" y1="12" y2="12" />
+          <line x1="8" x2="8" y1="10" y2="14" />
+          <line x1="15" x2="15.01" y1="13" y2="13" />
+          <line x1="18" x2="18.01" y1="11" y2="11" />
+          <rect width="20" height="12" x="2" y="6" rx="2" />
+        </svg>
+      );
+    case "music":
+      return (
+        <svg {...common}>
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      );
+    case "heart":
+      return (
+        <svg {...common}>
+          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
         </svg>
       );
     case "Bulb":

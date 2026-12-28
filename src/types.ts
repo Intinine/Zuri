@@ -61,6 +61,8 @@ export interface SettingsDto {
   mcpEnabled: boolean;
   /** Persisted custom device ordering keys (`light:<ip>`, `fan:<id>`, `cast:<id>`). */
   deviceOrder: string[];
+  /** Custom room icons keyed by lowercase room name. */
+  roomIcons?: Record<string, string>;
 }
 
 export interface SettingsPatch {
@@ -115,6 +117,7 @@ export interface AppSnapshot {
 }
 
 export type CastKind = "speaker" | "tv" | "group";
+export type CastProtocol = "googlecast" | "airplay";
 
 export interface CastDeviceDto {
   id: string;
@@ -125,6 +128,8 @@ export interface CastDeviceDto {
   iconType: string;
   model: string;
   kind: CastKind;
+  protocol?: CastProtocol;
+  raopEncryption?: string;
   ip: string;
 }
 

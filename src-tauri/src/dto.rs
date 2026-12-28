@@ -1,10 +1,11 @@
 use zuri_atomberg::{Fan, FanState};
-use zuri_cast::{CastDevice, CastKind};
+use zuri_cast::{CastDevice, CastKind, CastProtocol};
 use zuri_core::{
     ALL_SCENES, AppSettings, Automation, DeviceMeta, LightIconKind, LightMode,
     MatterDiscoveredDevice, Rgb, SmartLight, Theme, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -107,6 +108,7 @@ pub struct SettingsDto {
     pub two_pane_layout: bool,
     pub mcp_enabled: bool,
     pub device_order: Vec<String>,
+    pub room_icons: BTreeMap<String, String>,
 }
 
 impl From<&AppSettings> for SettingsDto {
@@ -127,6 +129,7 @@ impl From<&AppSettings> for SettingsDto {
             two_pane_layout: s.two_pane_layout,
             mcp_enabled: s.mcp_enabled,
             device_order: s.device_order.clone(),
+            room_icons: s.room_icons.clone(),
         }
     }
 }
@@ -255,6 +258,8 @@ pub struct CastDeviceDto {
     pub icon_type: String,
     pub model: String,
     pub kind: CastKind,
+    pub protocol: CastProtocol,
+    pub raop_encryption: String,
     pub ip: String,
 }
 
@@ -290,6 +295,8 @@ impl CastDeviceDto {
             icon_type,
             model: d.model.clone(),
             kind: d.kind,
+            protocol: d.protocol,
+            raop_encryption: d.raop_encryption.clone(),
             ip: d.ip.to_string(),
         }
     }

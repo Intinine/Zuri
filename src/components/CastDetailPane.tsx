@@ -43,6 +43,11 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
   const isError = !!message && !engaged && message !== "Stopped casting";
 
   const deviceIcon = device.iconType || castIcon(device);
+  const isAirPlay = device.protocol === "airplay";
+  const protocolLabel = isAirPlay ? "AirPlay" : "Google Cast";
+  const raopEt = (device.raopEncryption ?? "").trim();
+  const airplayEncryptedOnly =
+    isAirPlay && raopEt.length > 0 && !raopEt.split(",").some((p) => p.trim() === "0");
 
   return (
     <div className="h-full flex flex-col gap-[var(--space-stack)] p-1 pr-1.5 overflow-y-auto zuri-scroll">
@@ -50,12 +55,14 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
         deviceKey={`cast:${device.id}`}
         displayName={device.displayName}
         room={device.room}
-        subtitle={[castKindLabel(device), device.model, device.ip].filter(Boolean).join(" · ")}
+        subtitle={[protocolLabel, castKindLabel(device), device.model, device.ip].filter(Boolean).join(" · ")}
         settings={settings}
         infoItems={[
+          { label: "Protocol", value: protocolLabel },
           { label: "IP", value: device.ip, mono: true },
           { label: "Type", value: castKindLabel(device) },
           { label: "Model", value: device.model || "—" },
+          ...(isAirPlay && raopEt ? [{ label: "Encryption", value: `et=${raopEt}`, mono: true }] : []),
           { label: "ID", value: device.id, mono: true },
         ]}
         onRename={(nextName) => onUpdateMeta(device.id, nextName, device.room, deviceIcon)}
@@ -86,9 +93,12 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
           </span>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className={`text-[14px] font-semibold ${primaryText}`}>
                 {isConnecting ? "Connecting…" : isActive ? "Playing laptop audio" : "Not casting"}
+              </span>
+              <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-wash text-ink/80">
+                {protocolLabel}
               </span>
               {isActive && (
                 <span aria-hidden="true" className="flex items-end gap-[2px] h-[12px] shrink-0">
@@ -128,6 +138,16 @@ export const CastDetailPane: React.FC<CastDetailPaneProps> = ({
           </button>
         </div>
       </div>
+
+      {airplayEncryptedOnly && (
+        <p
+          role="note"
+          className={`text-[12px] px-3 py-2 rounded-pop border ${cardSurface} ${primaryText}`}
+        >
+          This AirPlay receiver requires encrypted pairing (<code>et={raopEt}</code>), which Zuri
+          does not support yet.
+        </p>
+      )}
 
       <p
         role="status"

@@ -416,11 +416,67 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
   animation: pop-in var(--dur-base) var(--ease-spring) both;
 }
 
+.zuri-select-trigger[data-open="true"] {
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+@keyframes select-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes select-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.zuri-select-menu {
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+  animation: select-in var(--dur-fast) var(--ease-out) both;
+}
+
+.zuri-select-menu[data-side="top"] {
+  animation-name: select-in-up;
+}
+
+.theme-light .zuri-select-menu {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="swiss"] .zuri-select-menu {
+  box-shadow: 0 6px 18px rgba(11, 11, 15, 0.12);
+}
+
+[data-theme="revu"] .zuri-select-menu {
+  box-shadow: 0 12px 28px rgba(17, 17, 19, 0.12);
+}
+
+[data-theme="poster"] .zuri-select-menu {
+  box-shadow: 4px 4px 0 0 var(--ink);
+}
+
+.zuri-select-option[aria-selected="true"] svg {
+  color: var(--accent-color);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-tab-enter,
   .panel-open,
   .animate-rise,
-  .animate-pop {
+  .animate-pop,
+  .zuri-select-menu {
     animation-name: fade-in;
   }
 
@@ -951,10 +1007,40 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
 }
 
 /* Long-press drag-and-drop reorder animations tailored to each theme's character. */
-.tile-dragging-source {
-  opacity: 0.28;
-  transform: scale(0.96);
-  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+.tile-reorder-item {
+  border-radius: var(--tile-radius);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.tile-holding {
+  transform: scale(0.955);
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.tile-holding .tile {
+  border-color: color-mix(in srgb, var(--accent-color) 55%, var(--tile-off-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 22%, transparent);
+}
+
+.tile-placeholder-slot {
+  position: relative;
+  border-radius: var(--tile-radius);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 24%, transparent);
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
+}
+
+[data-theme="swiss"] .tile-placeholder-slot {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+[data-theme="poster"] .tile-placeholder-slot {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border: 2px dashed var(--ink);
 }
 
 .drag-ghost {
@@ -964,92 +1050,61 @@ input[type="range"].hue-slider::-webkit-slider-thumb {
   margin: 0;
   will-change: transform;
   transform-origin: center;
-  animation: drag-pickup-glass 220ms var(--ease-spring) forwards;
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.36);
+  border-radius: var(--tile-radius);
+  box-shadow:
+    0 22px 44px rgba(0, 0, 0, 0.38),
+    0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
-@keyframes drag-pickup-glass {
-  from { transform: scale(1); }
-  to { transform: scale(1.04); }
-}
-
-@keyframes drag-pickup-swiss {
-  from { transform: scale(1); }
-  to { transform: scale(1.015); }
-}
-
-@keyframes drag-pickup-revu {
-  from { transform: scale(1) rotate(0deg); }
-  to { transform: scale(1.03) rotate(-1.2deg); }
-}
-
-@keyframes drag-pickup-poster {
-  from { transform: scale(1) rotate(0deg); }
-  to { transform: scale(1.05) rotate(1.6deg); }
+.theme-light .drag-ghost {
+  box-shadow:
+    0 18px 38px rgba(17, 17, 24, 0.18),
+    0 4px 12px rgba(17, 17, 24, 0.08);
 }
 
 [data-theme="swiss"] .drag-ghost {
-  animation-name: drag-pickup-swiss;
-  animation-timing-function: var(--ease-out);
-  box-shadow: 0 6px 18px rgba(11, 11, 15, 0.14);
+  box-shadow: 0 10px 26px rgba(11, 11, 15, 0.16);
 }
 
 [data-theme="revu"] .drag-ghost {
-  animation-name: drag-pickup-revu;
-  box-shadow: 0 16px 32px rgba(17, 17, 19, 0.16);
+  box-shadow:
+    0 20px 40px rgba(17, 17, 19, 0.18),
+    0 4px 12px rgba(17, 17, 19, 0.08);
 }
 
 [data-theme="poster"] .drag-ghost {
-  animation-name: drag-pickup-poster;
-  box-shadow: 6px 6px 0 0 var(--ink);
+  box-shadow: 7px 7px 0 0 var(--ink);
+}
+
+.room-drop-zone {
+  border-radius: calc(var(--r-card) + 2px);
+  transition:
+    background-color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out);
 }
 
 .room-drop-active {
-  border-radius: var(--r-card);
-  outline: 2px dashed var(--accent-color);
-  outline-offset: 6px;
   background: color-mix(in srgb, var(--accent-color) 6%, transparent);
-  transition: background-color 180ms var(--ease-out), outline-color 180ms var(--ease-out);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-color) 6%, transparent),
+    0 0 0 7.5px color-mix(in srgb, var(--accent-color) 42%, transparent);
 }
 
 [data-theme="swiss"] .room-drop-active {
-  outline: 1px solid var(--ink);
-  outline-offset: 4px;
   background: color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 0 0 6px var(--ink);
 }
 
 [data-theme="poster"] .room-drop-active {
-  outline: 2px dashed var(--ink);
-  outline-offset: 6px;
   background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-.tile-drop-target {
-  position: relative;
-}
-
-.tile-drop-target::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: calc(var(--tile-radius) + 3px);
-  border: 2px solid var(--accent-color);
-  pointer-events: none;
-  z-index: 20;
-  animation: fade-in 120ms var(--ease-out) both;
-}
-
-[data-theme="swiss"] .tile-drop-target::before {
-  border: 1.5px solid var(--ink);
-}
-
-[data-theme="poster"] .tile-drop-target::before {
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 0 var(--ink);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ink) 8%, transparent),
+    0 0 0 7px var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drag-ghost {
-    animation: none;
+  .tile-reorder-item,
+  .tile-holding {
+    transition: none;
+    transform: none;
   }
 }

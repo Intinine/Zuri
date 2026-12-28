@@ -155,6 +155,9 @@ pub struct AppSettings {
     /// Custom device ordering keys (`"light:<ip>"`, `"fan:<id>"`, `"cast:<id>"`).
     #[serde(alias = "device_order")]
     pub device_order: Vec<String>,
+    /// Custom room icons keyed by lowercase room name.
+    #[serde(alias = "room_icons")]
+    pub room_icons: BTreeMap<String, String>,
 }
 
 impl Default for AppSettings {
@@ -187,6 +190,7 @@ impl Default for AppSettings {
             hue_keys: BTreeMap::new(),
             mcp_enabled: true,
             device_order: Vec::new(),
+            room_icons: BTreeMap::new(),
         }
     }
 }

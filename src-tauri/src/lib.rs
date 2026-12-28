@@ -733,6 +733,25 @@ fn update_settings(
 }
 
 #[tauri::command]
+fn set_room_icon(name: String, icon: String, state: State<'_, SharedState>) -> AppSnapshot {
+    let mut guard = state.0.lock().expect("app state lock poisoned");
+    let key = name.trim().to_ascii_lowercase();
+    let icon_trimmed = icon.trim();
+    if !key.is_empty() {
+        if icon_trimmed.is_empty() {
+            guard.settings.room_icons.remove(&key);
+        } else {
+            guard
+                .settings
+                .room_icons
+                .insert(key, icon_trimmed.to_owned());
+        }
+        guard.save_settings();
+    }
+    guard.snapshot()
+}
+
+#[tauri::command]
 fn add_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
     let mut guard = state.0.lock().expect("app state lock poisoned");
     let trimmed = name.trim();
@@ -758,6 +777,10 @@ fn remove_room(name: String, state: State<'_, SharedState>) -> AppSnapshot {
         .settings
         .rooms
         .retain(|r| !r.eq_ignore_ascii_case(&removed));
+    guard
+        .settings
+        .room_icons
+        .remove(&removed.to_ascii_lowercase());
 
     let mut lights_changed = false;
     let mut moved_count = 0usize;
@@ -858,6 +881,16 @@ fn rename_room(old_name: String, new_name: String, state: State<'_, SharedState>
         if matches {
             meta.room = stored_new.clone();
         }
+    }
+    if let Some(icon) = guard
+        .settings
+        .room_icons
+        .remove(&old_trimmed.to_ascii_lowercase())
+    {
+        guard
+            .settings
+            .room_icons
+            .insert(new_trimmed.to_ascii_lowercase(), icon);
     }
     if lights_changed {
         guard.save_devices();
@@ -1603,6 +1636,7 @@ pub fn run() {
             add_room,
             remove_room,
             rename_room,
+            set_room_icon,
             restore_room,
             reorder_device,
             save_preset_color,

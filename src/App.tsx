@@ -241,6 +241,31 @@ export const App: React.FC = () => {
     setSnapshot(next);
   };
 
+  const handleSceneChange = async (ip: string, sceneId: number) => {
+    const scene = snapshot.scenes.find((s) => s.id === sceneId);
+    setSnapshot((prev) =>
+      prev
+        ? {
+            ...prev,
+            lights: prev.lights.map((l) =>
+              l.ipAddress === ip
+                ? {
+                    ...l,
+                    isOn: true,
+                    currentSceneId: sceneId,
+                    currentMode: "Scene",
+                    color: scene ? scene.color : l.color,
+                    activeColor: scene ? scene.color : l.activeColor,
+                  }
+                : l
+            ),
+          }
+        : prev
+    );
+    const next = await api.setLightScene(ip, sceneId);
+    setSnapshot(next);
+  };
+
   const handleSavePreset = async (rgb: Rgb) => {
     const next = await api.savePresetColor(rgb.r, rgb.g, rgb.b);
     setSnapshot(next);
@@ -288,10 +313,12 @@ export const App: React.FC = () => {
         <LightDetailPane
           light={selectedLight}
           settings={settings}
+          scenes={snapshot.scenes}
           onTogglePower={handleTogglePower}
           onBrightnessChange={handleBrightnessChange}
           onTemperatureChange={handleTemperatureChange}
           onRgbChange={handleRgbChange}
+          onSceneChange={handleSceneChange}
           onSavePreset={handleSavePreset}
           onRemovePreset={handleRemovePreset}
           onUpdateLightMeta={(ip, customName, room, iconType) => {
@@ -387,6 +414,9 @@ export const App: React.FC = () => {
           onRemoveRoom={(name) => void api.removeRoom(name).then(setSnapshot)}
           onRenameRoom={(oldName, newName) =>
             void api.renameRoom(oldName, newName).then(setSnapshot)
+          }
+          onSetRoomIcon={(name, icon) =>
+            void api.setRoomIcon(name, icon).then(setSnapshot)
           }
           onRestoreRoom={(name, lightIps, fanIds, castIds, removeAutoDefault) =>
             void api

@@ -10,7 +10,9 @@ import type {
 } from "../types";
 import { Icon } from "./Icons";
 import { PageHeader } from "./PageHeader";
+import { Select } from "./Select";
 import { Switch } from "./Switch";
+import { TimePicker } from "./TimePicker";
 
 interface AutomationsPaneProps {
   settings: SettingsDto;
@@ -46,11 +48,22 @@ const blankAutomation = (): Automation => ({
 const formatTime = (minuteOfDay: number) =>
   `${String(Math.floor(minuteOfDay / 60)).padStart(2, "0")}:${String(minuteOfDay % 60).padStart(2, "0")}`;
 
-const parseTime = (value: string): number | null => {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(value);
-  if (!m) return null;
-  const minutes = Number(m[1]) * 60 + Number(m[2]);
-  return minutes >= 0 && minutes < 1440 ? minutes : null;
+const describeNextRun = (automation: Automation): string | null => {
+  if (!automation.enabled || (automation.days & EVERY_DAY) === 0) return null;
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  // JS getDay(): 0=Sun..6=Sat -> bit index: 0=Mon..6=Sun
+  const todayBit = (now.getDay() + 6) % 7;
+  for (let offset = 0; offset < 7; offset++) {
+    const bit = (todayBit + offset) % 7;
+    if ((automation.days & (1 << bit)) === 0) continue;
+    if (offset === 0 && automation.minuteOfDay <= nowMinutes) continue;
+    const time = formatTime(automation.minuteOfDay);
+    if (offset === 0) return `Today ${time}`;
+    if (offset === 1) return `Tomorrow ${time}`;
+    return `${DAY_LABELS[bit]} ${time}`;
+  }
+  return null;
 };
 
 const describeDays = (days: number) => {
@@ -225,7 +238,17 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
                       {a.name}
                     </span>
                   </div>
-                  <div className={`text-[12px] mt-0.5 ${mutedText}`}>{describeDays(a.days)}</div>
+                  <div className={`text-[12px] mt-0.5 flex items-center gap-2 flex-wrap ${mutedText}`}>
+                    <span>{describeDays(a.days)}</span>
+                    {(() => {
+                      const next = describeNextRun(a);
+                      return next ? (
+                        <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-wash tabular-nums text-ink/80">
+                          Next: {next}
+                        </span>
+                      ) : null;
+                    })()}
+                  </div>
                 </div>
                 <Switch
                   checked={a.enabled}
@@ -267,6 +290,19 @@ export const AutomationsPane: React.FC<AutomationsPaneProps> = ({
                       className={`press h-[30px] px-3 rounded-control text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
                     >
                       Run now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...structuredClone(a),
+                          id: newId(),
+                          name: `${a.name} copy`.slice(0, 60),
+                        })
+                      }
+                      className={`press h-[30px] px-3 rounded-control text-[12px] font-semibold cursor-pointer shrink-0 ${neutralBtn}`}
+                    >
+                      Duplicate
                     </button>
                     <button
                       type="button"
@@ -346,6 +382,22 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
   const setAction = (index: number, action: AutomationAction) =>
     onChange({ ...draft, actions: draft.actions.map((a, i) => (i === index ? action : a)) });
 
+  const moveAction = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= draft.actions.length) return;
+    const next = [...draft.actions];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    onChange({ ...draft, actions: next });
+  };
+
+  const duplicateAction = (index: number) => {
+    const copy = structuredClone(draft.actions[index]);
+    const next = [...draft.actions];
+    next.splice(index + 1, 0, copy);
+    onChange({ ...draft, actions: next });
+  };
+
   const actionOfKind = (kind: AutomationAction["kind"]): AutomationAction => {
     switch (kind) {
       case "lights":
@@ -386,38 +438,61 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
               className={`${field} flex-1 min-w-0`}
             />
           </label>
-          <label className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <span className={label}>Time</span>
-            <input
-              type="time"
-              required
-              value={formatTime(draft.minuteOfDay)}
-              onChange={(e) => {
-                const minutes = parseTime(e.target.value);
-                if (minutes !== null) onChange({ ...draft, minuteOfDay: minutes });
-              }}
-              className={`${field} w-[120px] tabular-nums`}
+            <TimePicker
+              ariaLabel="Time"
+              minuteOfDay={draft.minuteOfDay}
+              onChange={(minutes) => onChange({ ...draft, minuteOfDay: minutes })}
             />
-          </label>
-          <div role="group" aria-label="Days" className="flex items-center gap-1.5 flex-wrap">
-            <span className={label}>Days</span>
-            {DAY_LABELS.map((day, i) => {
-              const on = (draft.days & (1 << i)) !== 0;
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onChange({ ...draft, days: draft.days ^ (1 << i) })}
-                  style={on ? { backgroundColor: accentCss, color: accentInk } : undefined}
-                  className={`press h-[30px] w-[40px] rounded-control text-[12px] font-semibold cursor-pointer ${
-                    on ? "" : neutralBtn
-                  }`}
-                >
-                  {day}
-                </button>
-              );
-            })}
+          </div>
+          <div className="flex flex-col gap-2">
+            <div role="group" aria-label="Days" className="flex items-center gap-1.5 flex-wrap">
+              <span className={label}>Days</span>
+              {DAY_LABELS.map((day, i) => {
+                const on = (draft.days & (1 << i)) !== 0;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onChange({ ...draft, days: draft.days ^ (1 << i) })}
+                    style={on ? { backgroundColor: accentCss, color: accentInk } : undefined}
+                    className={`press h-[30px] w-[40px] rounded-control text-[12px] font-semibold cursor-pointer ${
+                      on ? "" : neutralBtn
+                    }`}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-1.5 pl-[76px] flex-wrap">
+              {(
+                [
+                  { label: "Every day", mask: EVERY_DAY },
+                  { label: "Weekdays", mask: WEEKDAYS },
+                  { label: "Weekends", mask: WEEKENDS },
+                ] as const
+              ).map((preset) => {
+                const active = (draft.days & EVERY_DAY) === preset.mask;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChange({ ...draft, days: preset.mask })}
+                    className={`press h-[24px] px-2.5 rounded-full text-[11px] font-semibold cursor-pointer border transition-colors ${
+                      active
+                        ? "bg-wash-strong border-ink/30 text-ink"
+                        : "bg-wash/40 hover:bg-wash border-transparent text-ink/70"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -425,95 +500,96 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
           <span className={`text-[13px] font-semibold ${primaryText}`}>Then</span>
           {draft.actions.map((action, index) => (
             <div key={index} className="flex items-center gap-2 flex-wrap">
-              <select
-                aria-label="Action"
+              <Select
+                ariaLabel="Action"
                 value={action.kind}
-                onChange={(e) =>
-                  setAction(index, actionOfKind(e.target.value as AutomationAction["kind"]))
+                onChange={(val) =>
+                  setAction(index, actionOfKind(val as AutomationAction["kind"]))
                 }
-                className={field}
-              >
-                <option value="lights">Lights</option>
-                <option value="fan" disabled={fans.length === 0 && action.kind !== "fan"}>
-                  Fan{fans.length === 0 ? " (none found)" : ""}
-                </option>
-                <option value="castStart" disabled={castDevices.length === 0 && action.kind !== "castStart"}>
-                  Cast to
-                </option>
-                <option value="castStop">Stop casting</option>
-              </select>
+                options={[
+                  { value: "lights", label: "Lights" },
+                  {
+                    value: "fan",
+                    label: `Fan${fans.length === 0 ? " (none found)" : ""}`,
+                    disabled: fans.length === 0 && action.kind !== "fan",
+                  },
+                  {
+                    value: "castStart",
+                    label: "Cast to",
+                    disabled: castDevices.length === 0 && action.kind !== "castStart",
+                  },
+                  { value: "castStop", label: "Stop casting" },
+                ]}
+              />
 
               {action.kind === "lights" && (
                 <>
-                  <select
-                    aria-label="Which lights"
+                  <Select
+                    ariaLabel="Which lights"
                     value={scopeValue(action.scope)}
-                    onChange={(e) => setAction(index, { ...action, scope: parseScope(e.target.value) })}
-                    className={`${field} max-w-[170px]`}
-                  >
-                    <option value="all">All lights</option>
-                    {settings.rooms.map((room) => (
-                      <option key={room} value={`room:${room}`}>
-                        {room}
-                      </option>
-                    ))}
-                    {lights.map((l) => (
-                      <option key={l.ipAddress} value={`light:${lightKey(l)}`}>
-                        {l.displayName}
-                      </option>
-                    ))}
-                    {action.scope.kind === "light" &&
-                      !lights.some((l) => `light:${lightKey(l)}` === scopeValue(action.scope)) && (
-                        <option value={scopeValue(action.scope)}>A removed light</option>
-                      )}
-                  </select>
-                  <select
-                    aria-label="Power"
+                    onChange={(val) => setAction(index, { ...action, scope: parseScope(val) })}
+                    className="max-w-[170px]"
+                    options={[
+                      { value: "all", label: "All lights" },
+                      ...settings.rooms.map((room) => ({
+                        value: `room:${room}`,
+                        label: room,
+                      })),
+                      ...lights.map((l) => ({
+                        value: `light:${lightKey(l)}`,
+                        label: l.displayName,
+                      })),
+                      ...(action.scope.kind === "light" &&
+                      !lights.some((l) => `light:${lightKey(l)}` === scopeValue(action.scope))
+                        ? [{ value: scopeValue(action.scope), label: "A removed light" }]
+                        : []),
+                    ]}
+                  />
+                  <Select
+                    ariaLabel="Power"
                     value={action.power ? "on" : "off"}
-                    onChange={(e) => setAction(index, { ...action, power: e.target.value === "on" })}
-                    className={field}
-                  >
-                    <option value="on">On</option>
-                    <option value="off">Off</option>
-                  </select>
+                    onChange={(val) => setAction(index, { ...action, power: val === "on" })}
+                    options={[
+                      { value: "on", label: "On" },
+                      { value: "off", label: "Off" },
+                    ]}
+                  />
                   {action.power && (
                     <>
-                      <select
-                        aria-label="Brightness"
-                        value={action.brightness ?? ""}
-                        onChange={(e) =>
+                      <Select
+                        ariaLabel="Brightness"
+                        value={action.brightness != null ? String(action.brightness) : ""}
+                        onChange={(val) =>
                           setAction(index, {
                             ...action,
-                            brightness: e.target.value ? Number(e.target.value) : null,
+                            brightness: val ? Number(val) : null,
                           })
                         }
-                        className={field}
-                      >
-                        <option value="">Same brightness</option>
-                        {[10, 25, 50, 75, 100].map((b) => (
-                          <option key={b} value={b}>
-                            {b}%
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="White temperature"
-                        value={action.kelvin ?? ""}
-                        onChange={(e) =>
+                        options={[
+                          { value: "", label: "Same brightness" },
+                          ...[10, 25, 50, 75, 100].map((b) => ({
+                            value: String(b),
+                            label: `${b}%`,
+                          })),
+                        ]}
+                      />
+                      <Select
+                        ariaLabel="White temperature"
+                        value={action.kelvin != null ? String(action.kelvin) : ""}
+                        onChange={(val) =>
                           setAction(index, {
                             ...action,
-                            kelvin: e.target.value ? Number(e.target.value) : null,
+                            kelvin: val ? Number(val) : null,
                           })
                         }
-                        className={field}
-                      >
-                        <option value="">Same colour</option>
-                        {KELVIN_OPTIONS.map((k) => (
-                          <option key={k} value={k}>
-                            {k}K white
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: "", label: "Same colour" },
+                          ...KELVIN_OPTIONS.map((k) => ({
+                            value: String(k),
+                            label: `${k}K white`,
+                          })),
+                        ]}
+                      />
                     </>
                   )}
                 </>
@@ -521,84 +597,118 @@ const AutomationEditor: React.FC<AutomationEditorProps> = ({
 
               {action.kind === "fan" && (
                 <>
-                  <select
-                    aria-label="Which fan"
+                  <Select
+                    ariaLabel="Which fan"
                     value={action.id}
-                    onChange={(e) => setAction(index, { ...action, id: e.target.value })}
-                    className={`${field} max-w-[170px]`}
-                  >
-                    {fans.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.displayName}
-                      </option>
-                    ))}
-                    {!fans.some((f) => f.id === action.id) && (
-                      <option value={action.id}>{fanName(action.id)} (not heard yet)</option>
-                    )}
-                  </select>
-                  <select
-                    aria-label="Power"
+                    onChange={(val) => setAction(index, { ...action, id: val })}
+                    className="max-w-[170px]"
+                    options={[
+                      ...fans.map((f) => ({
+                        value: f.id,
+                        label: f.displayName,
+                      })),
+                      ...(!fans.some((f) => f.id === action.id)
+                        ? [{ value: action.id, label: `${fanName(action.id)} (not heard yet)` }]
+                        : []),
+                    ]}
+                  />
+                  <Select
+                    ariaLabel="Power"
                     value={action.power ? "on" : "off"}
-                    onChange={(e) => setAction(index, { ...action, power: e.target.value === "on" })}
-                    className={field}
-                  >
-                    <option value="on">On</option>
-                    <option value="off">Off</option>
-                  </select>
+                    onChange={(val) => setAction(index, { ...action, power: val === "on" })}
+                    options={[
+                      { value: "on", label: "On" },
+                      { value: "off", label: "Off" },
+                    ]}
+                  />
                   {action.power && (
-                    <select
-                      aria-label="Speed"
-                      value={action.speed ?? ""}
-                      onChange={(e) =>
+                    <Select
+                      ariaLabel="Speed"
+                      value={action.speed != null ? String(action.speed) : ""}
+                      onChange={(val) =>
                         setAction(index, {
                           ...action,
-                          speed: e.target.value ? Number(e.target.value) : null,
+                          speed: val ? Number(val) : null,
                         })
                       }
-                      className={field}
-                    >
-                      <option value="">Same speed</option>
-                      {[1, 2, 3, 4, 5, 6].map((sp) => (
-                        <option key={sp} value={sp}>
-                          Speed {sp}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: "", label: "Same speed" },
+                        ...[1, 2, 3, 4, 5, 6].map((sp) => ({
+                          value: String(sp),
+                          label: `Speed ${sp}`,
+                        })),
+                      ]}
+                    />
                   )}
                 </>
               )}
 
               {action.kind === "castStart" && (
-                <select
-                  aria-label="Speaker or TV"
+                <Select
+                  ariaLabel="Speaker or TV"
                   value={action.deviceId}
-                  onChange={(e) => setAction(index, { ...action, deviceId: e.target.value })}
-                  className={`${field} max-w-[200px]`}
-                >
-                  {castDevices.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.displayName}
-                    </option>
-                  ))}
-                  {!castDevices.some((d) => d.id === action.deviceId) && (
-                    <option value={action.deviceId}>{castName(action.deviceId)} (not found now)</option>
-                  )}
-                </select>
+                  onChange={(val) => setAction(index, { ...action, deviceId: val })}
+                  className="max-w-[200px]"
+                  options={[
+                    ...castDevices.map((d) => ({
+                      value: d.id,
+                      label: d.displayName,
+                    })),
+                    ...(!castDevices.some((d) => d.id === action.deviceId)
+                      ? [{ value: action.deviceId, label: `${castName(action.deviceId)} (not found now)` }]
+                      : []),
+                  ]}
+                />
               )}
 
-              {draft.actions.length > 1 && (
+              <div className="flex items-center gap-1 ml-auto shrink-0">
+                {draft.actions.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Move action up"
+                      title="Move up"
+                      disabled={index === 0}
+                      onClick={() => moveAction(index, -1)}
+                      className={`press h-[30px] w-[30px] rounded-control flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${neutralBtn}`}
+                    >
+                      <Icon name="chevron" className="w-[14px] h-[14px] rotate-180" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Move action down"
+                      title="Move down"
+                      disabled={index === draft.actions.length - 1}
+                      onClick={() => moveAction(index, 1)}
+                      className={`press h-[30px] w-[30px] rounded-control flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${neutralBtn}`}
+                    >
+                      <Icon name="chevron" className="w-[14px] h-[14px]" />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
-                  aria-label="Remove this action"
-                  title="Remove"
-                  onClick={() =>
-                    onChange({ ...draft, actions: draft.actions.filter((_, i) => i !== index) })
-                  }
-                  className={`press h-[32px] w-[32px] rounded-control flex items-center justify-center cursor-pointer ml-auto ${neutralBtn}`}
+                  aria-label="Duplicate this action"
+                  title="Duplicate"
+                  onClick={() => duplicateAction(index)}
+                  className={`press h-[30px] w-[30px] rounded-control flex items-center justify-center cursor-pointer ${neutralBtn}`}
                 >
-                  <Icon name="trash" className="w-[14px] h-[14px]" />
+                  <Icon name="plus" className="w-[13px] h-[13px]" />
                 </button>
-              )}
+                {draft.actions.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Remove this action"
+                    title="Remove"
+                    onClick={() =>
+                      onChange({ ...draft, actions: draft.actions.filter((_, i) => i !== index) })
+                    }
+                    className={`press h-[30px] w-[30px] rounded-control flex items-center justify-center cursor-pointer ${neutralBtn}`}
+                  >
+                    <Icon name="trash" className="w-[14px] h-[14px]" />
+                  </button>
+                )}
+              </div>
             </div>
           ))}
           <button

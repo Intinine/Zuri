@@ -77,9 +77,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-15-intel
-            tauri_args: --target universal-apple-darwin --bundles app,dmg
-            bundle_dir: target/universal-apple-darwin/release/bundle
+          - platform: macos-latest
+            tauri_args: --bundles app,dmg
+            bundle_dir: target/release/bundle
             artifact_name: desktop-macos
           - platform: windows-latest
             tauri_args: --bundles nsis,msi
@@ -112,11 +112,7 @@ jobs:
 
       - name: Install Rust toolchain
         shell: bash
-        run: |
-          rustup toolchain install stable --profile minimal --component clippy
-          if [ "${{ runner.os }}" = "macOS" ]; then
-            rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          fi
+        run: rustup toolchain install stable --profile minimal --component clippy
 
       - uses: Swatinem/rust-cache@v2
 

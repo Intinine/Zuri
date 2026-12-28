@@ -63,6 +63,8 @@ export const api = {
   removeRoom: (name: string) => invoke<AppSnapshot>("remove_room", { name }),
   renameRoom: (oldName: string, newName: string) =>
     invoke<AppSnapshot>("rename_room", { oldName, newName }),
+  setRoomIcon: (name: string, icon: string) =>
+    invoke<AppSnapshot>("set_room_icon", { name, icon }),
   restoreRoom: (
     name: string,
     lightIps: string[],
